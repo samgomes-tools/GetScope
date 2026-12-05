@@ -41,8 +41,8 @@ def main(argv=None):
     QCoreApplication.setOrganizationName("GetScope")
     app = QApplication(argv)
     app.setDesktopFileName("getscope")
-    app.setStyle("Fusion")
-    app.setStyleSheet(theme.build_qss())
+    from .core.settings import Settings
+    theme.apply(app, Settings().get("theme", "auto"))
     QCoreApplication.libraryPaths()  # fixa os caminhos de plugins antes de limpar o ambiente
     if getattr(sys, "frozen", False):
         _sanitize_env()

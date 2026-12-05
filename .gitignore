@@ -1,0 +1,7 @@
+build/
+AppDir/
+*.AppImage
+__pycache__/
+.pytest_cache/
+getscope/_bundled.py
+packaging/getscope.png

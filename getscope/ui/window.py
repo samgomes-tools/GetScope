@@ -8,7 +8,8 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QStackedWidget, QStatusBar,
                                QVBoxLayout, QWidget)
 
-from scopekit.ui import ask, btn, message, set_prop
+from scopekit import theme
+from scopekit.ui import MessageBar, ask, btn, message, set_icon, set_prop
 
 from ..app import APP_NAME, VERSION
 from ..core import engine, formats, paths
@@ -21,7 +22,9 @@ from .page_history import HistoryPage
 from .page_settings import SettingsPage
 from .widgets import app_icon, logo_pixmap
 
-NAV = [("downloads", "DOWNLOADS"), ("history", "HISTÓRICO"), ("diag", "DIAGNÓSTICO"), ("settings", "CONFIGURAÇÕES")]
+NAV = [("downloads", "Downloads", "download"), ("history", "Histórico", "view-history"),
+       ("diag", "Diagnóstico", "run-build"), ("settings", "Configurações", "configure")]
+TITLES = {"downloads": "Downloads", "history": "Histórico", "diag": "Diagnóstico", "settings": "Configurações"}
 
 
 class MainWindow(QMainWindow):
@@ -39,12 +42,19 @@ class MainWindow(QMainWindow):
         self._analyzing = None
         self._last_clip = None
         self._restart_ready = None
+        self._theme = self.settings["theme"]
 
         root = QWidget()
         root.setObjectName("Root")
-        rl = QVBoxLayout(root)
+        outer = QHBoxLayout(root)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        outer.addWidget(self._sidebar())
+        main = QWidget()
+        rl = QVBoxLayout(main)
         rl.setContentsMargins(0, 0, 0, 0)
         rl.setSpacing(0)
+        outer.addWidget(main, 1)
         rl.addWidget(self._header())
         self.banner = self._banner()
         rl.addWidget(self.banner)
@@ -82,65 +92,84 @@ class MainWindow(QMainWindow):
         if restored:
             self.show_banner(f"{restored} download{'s' if restored > 1 else ''} da última sessão "
                              f"{'ficaram' if restored > 1 else 'ficou'} pausado{'s' if restored > 1 else ''}.",
-                             "▶  RETOMAR TODOS", lambda: (self.m.resume_all(), self.hide_banner()))
+                             "Retomar todos", lambda: (self.m.resume_all(), self.hide_banner()), "info",
+                             "media-playback-start")
         if startup_checks:
             if self.settings["check_engine_on_start"]:
                 QTimer.singleShot(2500, lambda: self.p_diag.check_engine(silent=True))
             QTimer.singleShot(400, self._first_run_hint)
 
     # ------------------------------------------------------------ montagem
+    def _sidebar(self):
+        """Barra lateral de navegação, como nas aplicações do KDE (Discover, Configurações do Sistema)."""
+        side = QWidget()
+        side.setObjectName("Sidebar")
+        side.setAttribute(Qt.WA_StyledBackground, True)
+        side.setFixedWidth(212)
+        sl = QVBoxLayout(side)
+        sl.setContentsMargins(0, 0, 0, 0)
+        sl.setSpacing(0)
+        head = QWidget()
+        head.setObjectName("SideHead")
+        head.setAttribute(Qt.WA_StyledBackground, True)
+        head.setFixedHeight(48)
+        hl = QHBoxLayout(head)
+        hl.setContentsMargins(14, 0, 10, 0)
+        hl.setSpacing(10)
+        lg = QLabel()
+        lg.setPixmap(logo_pixmap(26))
+        hl.addWidget(lg)
+        name = QLabel(APP_NAME)
+        name.setObjectName("AppName")
+        hl.addWidget(name, 1)
+        sl.addWidget(head)
+        items = QVBoxLayout()
+        items.setContentsMargins(6, 6, 6, 6)
+        items.setSpacing(2)
+        self.nav = {}
+        for key, text, ic in NAV:
+            b = btn(text, "nav", lambda _=False, k=key: self.go(k), icon=ic)
+            set_icon(b, ic, 22)
+            self.nav[key] = b
+            items.addWidget(b)
+        items.addStretch(1)
+        self.pill = btn("", "pill", lambda: self.go("diag"))
+        items.addWidget(self.pill)
+        about = btn("Sobre o GetScope", "nav", self.about, icon="help-about")
+        set_icon(about, "help-about", 22)
+        items.addWidget(about)
+        sl.addLayout(items, 1)
+        return side
+
     def _header(self):
+        """Cabeçalho da página (como o cabeçalho de página do Kirigami): título e ações globais."""
         h = QWidget()
         h.setObjectName("Header")
         h.setAttribute(Qt.WA_StyledBackground, True)
-        h.setFixedHeight(58)
+        h.setFixedHeight(48)
         l = QHBoxLayout(h)
-        l.setContentsMargins(16, 0, 16, 0)
+        l.setContentsMargins(16, 0, 10, 0)
         l.setSpacing(6)
-        lg = QLabel()
-        lg.setPixmap(logo_pixmap(34))
-        l.addWidget(lg)
-        l.addSpacing(6)
-        name = QLabel(APP_NAME.upper())
-        name.setObjectName("AppName")
-        l.addWidget(name)
-        l.addSpacing(22)
-        self.nav = {}
-        for key, text in NAV:
-            b = btn(text, "nav", lambda _=False, k=key: self.go(k))
-            self.nav[key] = b
-            l.addWidget(b)
+        self.page_title = QLabel()
+        self.page_title.setObjectName("PageTitle")
+        l.addWidget(self.page_title)
         l.addStretch(1)
-        self.pill = btn("", "pill", lambda: self.go("diag"))
-        l.addWidget(self.pill)
-        l.addSpacing(8)
-        l.addWidget(btn("⟳  ATUALIZAR", None, self.refresh_all, "Verificar de novo FFmpeg, runtime JavaScript e pasta"))
-        l.addWidget(btn("ⓘ  SOBRE", None, self.about))
+        l.addWidget(btn("Atualizar", "tool", self.refresh_all, "Verificar de novo FFmpeg, runtime JavaScript e pasta",
+                        icon="view-refresh"))
         return h
 
     def _banner(self):
         w = QWidget()
-        w.setObjectName("Banner")
-        w.setAttribute(Qt.WA_StyledBackground, True)
-        l = QHBoxLayout(w)
-        l.setContentsMargins(18, 8, 12, 8)
-        self.banner_text = QLabel()
-        self.banner_text.setObjectName("BannerText")
-        self.banner_text.setWordWrap(True)
-        l.addWidget(self.banner_text, 1)
-        self.banner_btn = btn("", "green", lambda: self._banner_action and self._banner_action())
-        self._banner_action = None
-        l.addWidget(self.banner_btn)
-        l.addWidget(btn("✕", "tool", self.hide_banner, "Fechar aviso"))
+        l = QVBoxLayout(w)
+        l.setContentsMargins(10, 8, 10, 0)
+        self.msg = MessageBar()
+        self.msg.close_btn.clicked.connect(self.hide_banner)
+        l.addWidget(self.msg)
         w.hide()
         return w
 
-    def show_banner(self, text, button=None, action=None):
-        self.banner_text.setText("⚠  " + text if not text.startswith(("✓", "⚠")) else text)
-        self._banner_action = action
-        self.banner_btn.setVisible(bool(button))
-        if button:
-            self.banner_btn.setText(button)
+    def show_banner(self, text, button=None, action=None, kind="warn", icon=None):
+        self.msg.set_message(text, kind, button, action, icon)
         self.banner.show()
 
     def hide_banner(self):
@@ -148,6 +177,7 @@ class MainWindow(QMainWindow):
 
     def go(self, key):
         self.stack.setCurrentWidget(self.pages[key])
+        self.page_title.setText(TITLES[key])
         for k, b in self.nav.items():
             set_prop(b, "active", "true" if k == key else "false")
         if key == "history":
@@ -159,18 +189,20 @@ class MainWindow(QMainWindow):
     def _update_status(self):
         pr = self.p_diag.problems()
         if pr:
-            self.pill.setText(f"⚠  {len(pr)} PENDÊNCIA{'S' if len(pr) > 1 else ''}")
+            self.pill.setText(f"{len(pr)} pendência{'s' if len(pr) > 1 else ''}")
+            self.pill.setIcon(theme.icon("data-warning"))
             set_prop(self.pill, "state", "warn")
             self.pill.setToolTip("Falta: " + ", ".join(pr) + ". Clique para ver o Diagnóstico.")
         else:
-            self.pill.setText("●  PRONTO")
+            self.pill.setText("Pronto para baixar")
+            self.pill.setIcon(theme.icon("data-success"))
             set_prop(self.pill, "state", "ok")
             self.pill.setToolTip("Motor, FFmpeg e runtime JavaScript encontrados.")
         ei = engine.info()
         ff = "✓" if self.env.ffmpeg else "✕"
         js = self.env.js[0]["name"].capitalize() + " ✓" if self.env.js else "JavaScript ✕"
-        self.status.setText(f"Pasta: {self.settings['download_dir']}    ·    Motor yt-dlp {ei['version']}"
-                            f"{' (atualizado)' if ei['source'] == 'updated' else ''}    ·    FFmpeg {ff}    ·    {js}")
+        self.status.setText(f"Pasta: {self.settings['download_dir']}   ·   Motor yt-dlp {ei['version']}"
+                            f"{' (atualizado)' if ei['source'] == 'updated' else ''}   ·   FFmpeg {ff}   ·   {js}")
 
     def _update_title(self):
         act = [j for j in self.m.jobs if j.status in ACTIVE]
@@ -185,13 +217,17 @@ class MainWindow(QMainWindow):
         self.p_down.ck_direct.setChecked(self.settings["paste_action"] == "direct")
         self.p_diag.refresh(log=False)
         self.m.schedule()
+        if self.settings["theme"] != self._theme:
+            self.show_banner("O novo esquema de cores é aplicado ao reiniciar o GetScope.", "Reiniciar agora",
+                             self.restart, "info", "system-reboot")
 
     def _first_run_hint(self):
         pr = self.p_diag.problems()
         if pr and not self.banner.isVisible():
             what = " e ".join(", ".join(pr).rsplit(", ", 1))
             self.show_banner(f"Falta {what} para baixar em todas as qualidades. Dá para resolver em um clique.",
-                             "ABRIR DIAGNÓSTICO", lambda: (self.go("diag"), self.hide_banner()))
+                             "Abrir Diagnóstico", lambda: (self.go("diag"), self.hide_banner()), "warn",
+                             "run-build")
 
     # ------------------------------------------------------------ análise
     def analyze(self, url):
@@ -274,14 +310,14 @@ class MainWindow(QMainWindow):
     def _engine_updated(self, v):
         self._restart_ready = v
         self._update_status()
-        self.show_banner(f"✓  Motor do yt-dlp pronto: {v}. Reinicie o GetScope para usar a nova versão.",
-                         "⟳  REINICIAR AGORA", self.restart)
+        self.show_banner(f"Motor do yt-dlp pronto: {v}. Reinicie o GetScope para usar a nova versão.",
+                         "Reiniciar agora", self.restart, "ok", "system-reboot")
 
     def restart(self):
         if [j for j in self.m.jobs if j.status in ACTIVE]:
             if not ask(self, "Reiniciar", "Há downloads em andamento.",
                        details="Eles serão pausados e continuam de onde pararam depois de reiniciar.",
-                       yes="REINICIAR"):
+                       yes="Reiniciar", yes_icon="system-reboot"):
                 return
         if os.environ.get("APPIMAGE"):
             cmd = [os.environ["APPIMAGE"]]
@@ -301,7 +337,7 @@ class MainWindow(QMainWindow):
             self._last_clip = t
             self.p_down.url.setText(t)
             self.p_down.url.selectAll()
-            self.status.setText("Link da área de transferência colado — clique em ANALISAR.")
+            self.status.setText("Link da área de transferência colado — clique em Analisar.")
 
     def dragEnterEvent(self, e):
         md = e.mimeData()
@@ -321,7 +357,7 @@ class MainWindow(QMainWindow):
         self.p_diag.refresh()
         self.p_hist.reload()
         self._update_status()
-        self.status.setText(self.status.text() + "    ·    verificado agora")
+        self.status.setText(self.status.text() + "   ·   verificado agora")
 
     def about(self):
         AboutDialog(self, self.env).exec()
@@ -336,7 +372,7 @@ class MainWindow(QMainWindow):
         if act and not ask(self, "Sair do GetScope",
                            f"Há {len(act)} download{'s' if len(act) > 1 else ''} em andamento.",
                            details="Eles serão pausados e você pode retomar na próxima vez que abrir o GetScope.",
-                           yes="SAIR", yes_kind="danger"):
+                           yes="Sair", yes_icon="window-close"):
             e.ignore()
             return
         self._shutdown()

@@ -32,9 +32,11 @@ class DiagPage(QWidget):
         tb.setObjectName("Toolbar")
         tb.setAttribute(Qt.WA_StyledBackground, True)
         tl = QHBoxLayout(tb)
-        tl.setContentsMargins(12, 4, 12, 4)
-        tl.addWidget(btn("⟳  Verificar novamente", "tool", self.refresh))
+        tl.setContentsMargins(8, 4, 12, 4)
+        tl.addWidget(btn("Verificar novamente", "tool", self.refresh, icon="view-refresh"))
         tl.addStretch(1)
+        self.summary_icon = QLabel()
+        tl.addWidget(self.summary_icon)
         self.summary = QLabel()
         tl.addWidget(self.summary)
         root.addWidget(tb)
@@ -42,7 +44,7 @@ class DiagPage(QWidget):
         sc.setWidgetResizable(True)
         inner = QWidget()
         self.lay = QVBoxLayout(inner)
-        self.lay.setContentsMargins(20, 18, 20, 18)
+        self.lay.setContentsMargins(18, 16, 18, 16)
         self.lay.setSpacing(14)
         self.lay.setSizeConstraint(QLayout.SetMinimumSize)
         self.cards = QVBoxLayout()
@@ -58,8 +60,8 @@ class DiagPage(QWidget):
         row = QHBoxLayout()
         row.addStretch(1)
         row.addWidget(btn("Copiar registro", None, lambda: QApplication.clipboard().setText(
-            self.console.toPlainText())))
-        row.addWidget(btn("Limpar", "cancel", self.console.clear))
+            self.console.toPlainText()), icon="edit-copy"))
+        row.addWidget(btn("Limpar", None, self.console.clear, icon="edit-clear-all"))
         ll.addLayout(row)
         self.lay.addWidget(lc)
         self.lay.addStretch(1)
@@ -95,11 +97,13 @@ class DiagPage(QWidget):
         self._system_card()
         pr = self.problems()
         if pr:
-            self.summary.setText(f"⚠  {len(pr)} pendência{'s' if len(pr) > 1 else ''}: {', '.join(pr)}")
-            self.summary.setStyleSheet(f"color:{theme.WARN}; font-weight:700;")
+            self.summary.setText(f"{len(pr)} pendência{'s' if len(pr) > 1 else ''}: {', '.join(pr)}")
+            self.summary_icon.setPixmap(theme.pixmap("data-warning", 16))
+            self.summary.setStyleSheet(f"color:{theme.WARN};")
         else:
-            self.summary.setText("✓  Tudo pronto para baixar")
-            self.summary.setStyleSheet(f"color:{theme.GREEN}; font-weight:700;")
+            self.summary.setText("Tudo pronto para baixar")
+            self.summary_icon.setPixmap(theme.pixmap("data-success", 16))
+            self.summary.setStyleSheet(f"color:{theme.GREEN};")
         if log:
             self.log("info", "Verificação concluída" + (f" — pendências: {', '.join(pr)}" if pr else ""))
         self.changed.emit()
@@ -112,7 +116,7 @@ class DiagPage(QWidget):
         col = QVBoxLayout()
         col.setSpacing(4)
         t = QLabel(title)
-        t.setStyleSheet("font-size:12.5pt; color:#ffffff; font-weight:600;")
+        t.setObjectName("Section")
         col.addWidget(t)
         d = QLabel(desc)
         d.setObjectName("Muted")
@@ -145,11 +149,12 @@ class DiagPage(QWidget):
             items.append(("Baixada", f"{ei['zip_version']} (mais antiga que a embutida, ignorada)"))
         if ei["error"]:
             items.append(("Aviso", ei["error"], theme.WARN))
-        b1 = btn(self.busy.get("engine") or "⟳  VERIFICAR ATUALIZAÇÃO", "blue", self._check_engine)
+        b1 = btn(self.busy.get("engine") or "Verificar atualização", "primary", self._check_engine,
+                 icon="view-refresh")
         b1.setEnabled("engine" not in self.busy)
         bs = [b1]
         if ei["zip"]:
-            bs.append(btn("Voltar para a embutida", "cancel", self._reset_engine))
+            bs.append(btn("Voltar para a embutida", None, self._reset_engine, icon="edit-undo"))
         self._row("ok", "Motor de download (yt-dlp)",
                   "O YouTube muda com frequência. Se os downloads começarem a falhar, atualize o motor — "
                   "não é preciso baixar o GetScope de novo.", items, bs)
@@ -164,7 +169,7 @@ class DiagPage(QWidget):
                         None if ff["ffprobe"] else theme.WARN)], [])
             return
         cmd = deps.FFMPEG_INSTALL.get(fam)
-        b = btn(self.busy.get("ffmpeg") or "⬇  INSTALAR FFMPEG", "green", self._install_ffmpeg)
+        b = btn(self.busy.get("ffmpeg") or "Instalar FFmpeg", "primary", self._install_ffmpeg, icon="download")
         b.setEnabled(bool(cmd) and "ffmpeg" not in self.busy)
         items = [("Distro", self.env.distro["name"])]
         items.append(("Comando", cmd if cmd else "instale o pacote ffmpeg pelo gerenciador da sua distro"))
@@ -182,12 +187,12 @@ class DiagPage(QWidget):
                 items.append(("Também encontrados", others))
             bs = []
             if main["name"] != "deno":
-                bs.append(btn(self.busy.get("deno") or "⬇  BAIXAR DENO", None, self._install_deno))
+                bs.append(btn(self.busy.get("deno") or "Baixar Deno", None, self._install_deno, icon="download"))
                 bs[0].setEnabled("deno" not in self.busy)
             self._row("ok", "Runtime JavaScript", "O yt-dlp usa um runtime JavaScript para resolver os desafios do "
                       "YouTube. O Deno é o recomendado.", items, bs)
             return
-        b = btn(self.busy.get("deno") or "⬇  BAIXAR DENO", "green", self._install_deno)
+        b = btn(self.busy.get("deno") or "Baixar Deno", "primary", self._install_deno, icon="download")
         b.setEnabled("deno" not in self.busy)
         self._row("warn", "Runtime JavaScript não encontrado",
                   "Necessário para o YouTube: sem ele vários formatos somem ou o download falha. O GetScope baixa "
@@ -223,7 +228,7 @@ class DiagPage(QWidget):
         """Consulta a versão mais nova e, se houver, baixa e instala."""
         if "engine" in self.busy:
             return
-        self._set_busy("engine", "VERIFICANDO…")
+        self._set_busy("engine", "Verificando…")
         cur = engine.current_version()
 
         def got(tag):
@@ -236,7 +241,8 @@ class DiagPage(QWidget):
                 return
             if not silent and not ask(self, "Atualizar motor", f"Há uma versão nova do yt-dlp: {tag}.",
                                       details=f"Versão atual: {cur}. O arquivo é conferido pela assinatura "
-                                              "SHA-256 antes de ser instalado.", yes="ATUALIZAR"):
+                                              "SHA-256 antes de ser instalado.", yes="Atualizar",
+                                      yes_icon="download"):
                 self._set_busy("engine", None)
                 return
             self.log("info", f"Baixando yt-dlp {tag}…")
@@ -261,7 +267,7 @@ class DiagPage(QWidget):
         pct = a * 100 // max(b, 1)
         if pct // 5 != getattr(self, "_last_pct", {}).get(key):
             self.__dict__.setdefault("_last_pct", {})[key] = pct // 5
-            self._set_busy(key, f"BAIXANDO {pct}%")
+            self._set_busy(key, f"Baixando {pct}%")
 
     def _check_engine(self):
         self.check_engine(silent=False)
@@ -270,7 +276,7 @@ class DiagPage(QWidget):
         if ask(self, "Voltar para a versão embutida",
                "Apagar o motor baixado e usar a versão que vem no AppImage?",
                details="Vale a pena só se a versão nova estiver com problema. É preciso reiniciar o GetScope.",
-               yes="VOLTAR", yes_kind="danger", confirm="Sim, apagar o motor baixado"):
+               yes="Voltar", yes_kind="danger", confirm="Sim, apagar o motor baixado"):
             engine.remove_update()
             self.log("info", "Motor baixado removido; reinicie para usar a versão embutida")
             self.engine_updated.emit(engine.bundled_version() or "embutida")
@@ -284,7 +290,7 @@ class DiagPage(QWidget):
         if not ask(self, "Instalar FFmpeg",
                    f"O FFmpeg será instalado pelo gerenciador de pacotes do {self.env.distro['name']}.",
                    details="Comando: " + deps.FFMPEG_INSTALL[fam] + "\nO sistema vai pedir a sua senha.",
-                   yes="INSTALAR"):
+                   yes="Instalar", yes_icon="download"):
             return
         if not deps._which("pkexec"):
             message(self, "pkexec não encontrado",
@@ -292,7 +298,7 @@ class DiagPage(QWidget):
                     "sudo sh -c " + shlex.quote(deps.FFMPEG_INSTALL[fam]))
             return
         self.log("info", "Instalando FFmpeg: " + deps.FFMPEG_INSTALL[fam])
-        self._set_busy("ffmpeg", "INSTALANDO…")
+        self._set_busy("ffmpeg", "Instalando…")
         p = QProcess(self)
         env = QProcessEnvironment()
         for k, v in paths.clean_env().items():
@@ -324,7 +330,7 @@ class DiagPage(QWidget):
             message(self, "Falha na instalação", "O FFmpeg não foi instalado. Veja o registro abaixo.", "error")
 
     def _install_deno(self):
-        self._set_busy("deno", "BAIXANDO…")
+        self._set_busy("deno", "Baixando…")
         self.log("info", "Baixando Deno de github.com/denoland/deno…")
 
         def done(path):

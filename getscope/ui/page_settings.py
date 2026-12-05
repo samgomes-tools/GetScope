@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLayout,
                                QLineEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
+from scopekit import theme
 from scopekit.ui import ask, btn
 
 from ..core import formats, paths
@@ -17,15 +18,15 @@ def _form():
     f = QFormLayout()
     f.setHorizontalSpacing(18)
     f.setVerticalSpacing(10)
-    f.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+    f.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
     f.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
     return f
 
 
 def _key(t):
-    lb = QLabel(t)
-    lb.setObjectName("Key")
+    lb = QLabel(t + ":" if t else "")
     lb.setMinimumWidth(190)
+    lb.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
     return lb
 
 
@@ -33,7 +34,7 @@ def _hint(t):
     lb = QLabel(t)
     lb.setObjectName("Muted")
     lb.setWordWrap(True)
-    lb.setStyleSheet("font-size:9pt;")
+    lb.setStyleSheet(f"font-size:{theme.FONT_SIZE - 0.5:.1f}pt;")
     return lb
 
 
@@ -50,14 +51,14 @@ class SettingsPage(QWidget):
         sc.setWidgetResizable(True)
         inner = QWidget()
         lay = QVBoxLayout(inner)
-        lay.setContentsMargins(20, 18, 20, 18)
-        lay.setSpacing(14)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(16)
         lay.setSizeConstraint(QLayout.SetMinimumSize)
 
         c, cl = card("Downloads")
         f = _form()
         self.ed_dir = QLineEdit()
-        pick = btn("📁  Escolher…", None, self._pick)
+        pick = btn("Escolher…", None, self._pick, icon="document-open-folder")
         row = QHBoxLayout()
         row.addWidget(self.ed_dir, 1)
         row.addWidget(pick)
@@ -104,6 +105,19 @@ class SettingsPage(QWidget):
                            "na hora do download, e não são guardados pelo GetScope."))
         lay.addWidget(c)
 
+        c, cl = card("Aparência")
+        f = _form()
+        self.cb_theme = QComboBox()
+        for k, label in theme.MODES:
+            self.cb_theme.addItem(label, k)
+        self.cb_theme.setMaximumWidth(260)
+        f.addRow(_key("Cores"), self.cb_theme)
+        cl.addLayout(f)
+        cl.addWidget(_hint("“Seguir o sistema” usa o esquema de cores, a cor de destaque e a fonte do KDE Plasma "
+                           "(Configurações do Sistema › Cores e temas). Fora do KDE, usa o Breeze Escuro. "
+                           "A mudança vale ao reiniciar o GetScope."))
+        lay.addWidget(c)
+
         c, cl = card("Motor")
         self.ck_engine = QCheckBox("Procurar e instalar atualizações do motor (yt-dlp) ao abrir o GetScope")
         cl.addWidget(self.ck_engine)
@@ -111,12 +125,10 @@ class SettingsPage(QWidget):
         lay.addWidget(c)
 
         foot = QHBoxLayout()
+        foot.addWidget(btn("Restaurar padrões", None, self._reset, icon="edit-reset"))
         foot.addStretch(1)
-        b = btn("RESTAURAR PADRÕES", "cancel", self._reset)
-        b.setMinimumWidth(170)
-        foot.addWidget(b)
-        b = btn("✓  SALVAR", "green", self._save)
-        b.setMinimumWidth(150)
+        b = btn("Salvar", "primary", self._save, icon="document-save")
+        b.setMinimumWidth(120)
         foot.addWidget(b)
         lay.addLayout(foot)
         self.status = QLabel()
@@ -139,6 +151,7 @@ class SettingsPage(QWidget):
         self.fmt.set_choice(formats.choice_from_settings(s))
         self.cb_cookies.setCurrentIndex(max(0, self.cb_cookies.findData(s["cookies_browser"])))
         self.ck_engine.setChecked(bool(s["check_engine_on_start"]))
+        self.cb_theme.setCurrentIndex(max(0, self.cb_theme.findData(s["theme"])))
         self.status.setText("")
 
     def _pick(self):
@@ -156,15 +169,17 @@ class SettingsPage(QWidget):
             "notify_done": self.ck_notify.isChecked(),
             "cookies_browser": self.cb_cookies.currentData(),
             "check_engine_on_start": self.ck_engine.isChecked(),
+            "theme": self.cb_theme.currentData(),
         }
         vals.update(self.fmt.choice())
         self.s.update(vals)
-        self.status.setText("✓  Configurações salvas")
+        self.status.setText("Configurações salvas.")
         self.saved.emit()
 
     def _reset(self):
-        if ask(self, "Restaurar padrões", "Voltar todas as configurações para o padrão?", yes="RESTAURAR"):
+        if ask(self, "Restaurar padrões", "Voltar todas as configurações para o padrão?", yes="Restaurar",
+               yes_icon="edit-reset"):
             self.s.reset()
             self.load()
-            self.status.setText("✓  Padrões restaurados")
+            self.status.setText("Padrões restaurados.")
             self.saved.emit()

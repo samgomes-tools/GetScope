@@ -23,6 +23,7 @@ DEFAULTS = {
     "check_engine_on_start": True,
     "notify_done": True,
     "paste_action": "ask",
+    "theme": "auto",
 }
 
 NAME_TEMPLATES = {

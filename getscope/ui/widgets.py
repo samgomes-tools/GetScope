@@ -11,24 +11,24 @@ _THUMBS = {}
 
 
 def paint_logo(p, size):
-    """Logo do GetScope: quadrado arredondado azul com seta de download sobre uma 'tela'."""
+    """Logo do GetScope (estilo dos ícones Breeze): quadrado arredondado azul, tela com play e seta."""
     p.setRenderHint(QPainter.Antialiasing)
     s = float(size)
-    g = QLinearGradient(0, 0, s, s)
-    g.setColorAt(0, QColor("#47bfff"))
-    g.setColorAt(1, QColor("#1a44c2"))
+    g = QLinearGradient(0, 0, 0, s)
+    g.setColorAt(0, QColor("#3daee9"))
+    g.setColorAt(1, QColor("#1d99f3"))
     path = QPainterPath()
     path.addRoundedRect(QRectF(s * 0.04, s * 0.04, s * 0.92, s * 0.92), s * 0.2, s * 0.2)
     p.fillPath(path, g)
     # tela
     p.setPen(Qt.NoPen)
-    p.setBrush(QColor(255, 255, 255, 60))
+    p.setBrush(QColor(35, 38, 41, 70))
     p.drawRoundedRect(QRectF(s * 0.18, s * 0.2, s * 0.64, s * 0.42), s * 0.06, s * 0.06)
     # play
     p.setBrush(QColor("#ffffff"))
     p.drawPolygon(QPolygonF([QPointF(s * 0.45, s * 0.29), QPointF(s * 0.45, s * 0.53), QPointF(s * 0.6, s * 0.41)]))
     # seta de download
-    p.setBrush(QColor("#a4d007"))
+    p.setBrush(QColor("#27ae60"))
     p.drawRect(QRectF(s * 0.45, s * 0.6, s * 0.1, s * 0.12))
     p.drawPolygon(QPolygonF([QPointF(s * 0.34, s * 0.7), QPointF(s * 0.66, s * 0.7), QPointF(s * 0.5, s * 0.84)]))
 
@@ -51,14 +51,14 @@ def app_icon():
 
 def placeholder_thumb(w, h, text="▶"):
     pm = QPixmap(w, h)
-    pm.fill(QColor("#0f1620"))
+    pm.fill(QColor(theme.PANEL))
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
     g = QLinearGradient(0, 0, w, h)
-    g.setColorAt(0, QColor("#22374d"))
-    g.setColorAt(1, QColor("#121b26"))
+    g.setColorAt(0, QColor(theme.mix(theme.PANEL, theme.ACCENT, 0.18)))
+    g.setColorAt(1, QColor(theme.PANEL))
     p.fillRect(0, 0, w, h, g)
-    p.setPen(QColor("#4b6477"))
+    p.setPen(QColor(theme.MUTED))
     f = p.font()
     f.setPointSizeF(max(10, h / 5))
     p.setFont(f)
@@ -82,7 +82,7 @@ class Thumb(QLabel):
         super().__init__(parent)
         self.w, self.h = w, h
         self.setFixedSize(w, h)
-        self.setStyleSheet("background:#0f1620; border:1px solid #0e141b;")
+        self.setStyleSheet(f"background:{theme.PANEL}; border:1px solid {theme.BORDER}; border-radius:3px;")
         self._url = None
         self.setPixmap(placeholder_thumb(w, h))
 
@@ -152,28 +152,34 @@ class KeyVal(QWidget):
 
 
 def card(title=None):
-    """Cartão com fundo de painel e título opcional em azul."""
+    """Cartão no estilo FormCard do Kirigami (fundo de lista, borda e cantos arredondados).
+    O título, se houver, fica acima do cartão, como nas Configurações do Sistema do Plasma."""
     w = QWidget()
     w.setObjectName("Card")
     w.setAttribute(Qt.WA_StyledBackground, True)
     lay = QVBoxLayout(w)
-    lay.setContentsMargins(18, 14, 18, 16)
+    lay.setContentsMargins(16, 12, 16, 14)
     lay.setSpacing(10)
-    if title:
-        t = QLabel(title.upper())
-        t.setObjectName("Section")
-        lay.addWidget(t)
-    return w, lay
+    if not title:
+        return w, lay
+    outer = QWidget()
+    ol = QVBoxLayout(outer)
+    ol.setContentsMargins(0, 0, 0, 0)
+    ol.setSpacing(6)
+    t = QLabel(title)
+    t.setObjectName("Section")
+    ol.addWidget(t)
+    ol.addWidget(w)
+    return outer, lay
 
 
-def status_dot(state):
-    colors = {"ok": theme.GREEN, "warn": theme.WARN, "error": theme.ERROR, "info": theme.ACCENT}
-    ch = {"ok": "✓", "warn": "!", "error": "✕", "info": "ⓘ"}[state]
-    bg = {"ok": "#1f3a20", "warn": "#3a2f1c", "error": "#3a1c1c", "info": "#1d3a52"}[state]
-    lb = QLabel(ch)
-    lb.setFixedSize(40, 40)
-    lb.setAlignment(Qt.AlignCenter)
-    lb.setStyleSheet(f"background:{bg}; color:{colors[state]}; border-radius:20px; font-size:15pt; font-weight:800;")
+def status_dot(state, size=32):
+    """Ícone de status do Breeze (dialog-positive, dialog-warning…)."""
+    name = {"ok": "dialog-positive", "warn": "dialog-warning", "error": "dialog-error",
+            "info": "dialog-information"}[state]
+    lb = QLabel()
+    lb.setPixmap(theme.pixmap(name, size))
+    lb.setFixedSize(size, size)
     return lb
 
 

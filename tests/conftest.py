@@ -12,8 +12,7 @@ def qapp():
     from PySide6.QtWidgets import QApplication
     from scopekit import theme
     app = QApplication.instance() or QApplication(["test"])
-    app.setStyle("Fusion")
-    app.setStyleSheet(theme.build_qss())
+    theme.apply(app, "dark")
     return app
 
 

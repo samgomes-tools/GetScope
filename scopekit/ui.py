@@ -1,7 +1,7 @@
-"""Componentes reutilizáveis no padrão visual dos apps *Scope."""
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
-                               QWidget, QLayout)
+"""Componentes reutilizáveis dos apps *Scope, no padrão visual do KDE (Breeze)."""
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QPushButton, QVBoxLayout,
+                               QWidget)
 
 from . import theme
 
@@ -17,11 +17,13 @@ def set_prop(w, name, value):
     repolish(w)
 
 
-def btn(text, kind=None, slot=None, tip=None, parent=None):
+def btn(text, kind=None, slot=None, tip=None, parent=None, icon=None):
+    """Botão. kind: None (normal), 'primary', 'danger', 'tool' (plano), 'nav' (barra lateral)."""
     b = QPushButton(text, parent)
     if kind:
         b.setProperty("kind", kind)
-    b.setCursor(Qt.PointingHandCursor)
+    if icon:
+        set_icon(b, icon)
     if slot:
         b.clicked.connect(slot)
     if tip:
@@ -29,11 +31,23 @@ def btn(text, kind=None, slot=None, tip=None, parent=None):
     return b
 
 
-def vsep():
+def set_icon(b, name, size=16, mono=False):
+    b.setIcon(theme.icon(name, mono=mono))
+    b.setIconSize(QSize(size, size))
+
+
+def vsep(height=22):
     f = QFrame()
     f.setObjectName("VSep")
     f.setFixedWidth(1)
-    f.setFixedHeight(22)
+    f.setFixedHeight(height)
+    return f
+
+
+def hsep():
+    f = QFrame()
+    f.setObjectName("HSep")
+    f.setFixedHeight(1)
     return f
 
 
@@ -47,11 +61,18 @@ def label(text="", obj=None, wrap=False, size=None, bold=False, color=None):
     if size:
         css.append(f"font-size: {size}pt;")
     if bold:
-        css.append("font-weight: 700;")
+        css.append("font-weight: 600;")
     if color:
         css.append(f"color: {color};")
     if css:
         lb.setStyleSheet(" ".join(css))
+    return lb
+
+
+def icon_label(name, size):
+    lb = QLabel()
+    lb.setPixmap(theme.pixmap(name, size))
+    lb.setFixedSize(size, size)
     return lb
 
 
@@ -68,84 +89,121 @@ def clear_layout(layout):
             clear_layout(it.layout())
 
 
-class ScopeDialog(QDialog):
-    """Diálogo com cabeçalho em gradiente, corpo com margens e rodapé à direita."""
+STATUS_ICONS = {"info": "dialog-information", "warn": "dialog-warning", "error": "dialog-error",
+                "ok": "dialog-positive"}
 
-    def __init__(self, parent, title, subtitle="", width=560):
+
+class MessageBar(QWidget):
+    """Mensagem em linha, como o KMessageWidget do KDE: ícone, texto, botão de ação e fechar."""
+
+    def __init__(self, text="", kind="warn", closable=True, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(title.title())
+        self.setObjectName("Banner")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 6, 6, 6)
+        lay.setSpacing(10)
+        self.ic = QLabel()
+        self.ic.setFixedSize(22, 22)
+        lay.addWidget(self.ic, 0, Qt.AlignVCenter)
+        self.text = QLabel(text)
+        self.text.setObjectName("BannerText")
+        self.text.setWordWrap(True)
+        self.text.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.text, 1)
+        self.button = btn("", None)
+        self.button.hide()
+        lay.addWidget(self.button)
+        self._action = None
+        self.button.clicked.connect(lambda: self._action and self._action())
+        self.close_btn = None
+        if closable:
+            self.close_btn = btn("", "tool", self.hide, "Fechar")
+            set_icon(self.close_btn, "window-close", mono=True)
+            self.close_btn.setFixedSize(28, 28)
+            lay.addWidget(self.close_btn)
+        self.set_kind(kind)
+
+    def set_kind(self, kind):
+        self.ic.setPixmap(theme.pixmap(STATUS_ICONS.get(kind, "dialog-information"), 22))
+        set_prop(self, "kind", kind)
+
+    def set_message(self, text, kind="warn", button=None, action=None, icon=None):
+        self.text.setText(text)
+        self.set_kind(kind)
+        self._action = action
+        self.button.setVisible(bool(button))
+        if button:
+            self.button.setText(button)
+            if icon:
+                set_icon(self.button, icon)
+            else:
+                self.button.setIcon(theme.icon(""))
+        self.show()
+
+
+class ScopeDialog(QDialog):
+    """Diálogo no padrão KDE: título na barra da janela, cabeçalho opcional no corpo e botões à direita
+    (ação principal antes de Cancelar, como no KDE)."""
+
+    def __init__(self, parent, title, subtitle="", width=560, heading=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
         self.setModal(True)
         self.setMinimumWidth(width)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        head = QWidget()
-        head.setObjectName("DlgHead")
-        hl = QVBoxLayout(head)
-        hl.setContentsMargins(22, 16, 22, 14)
-        hl.setSpacing(2)
-        t = QLabel(title.upper())
-        t.setObjectName("DlgTitle")
-        hl.addWidget(t)
-        self.subtitle = QLabel(subtitle)
-        self.subtitle.setObjectName("Muted")
-        self.subtitle.setWordWrap(True)
-        self.subtitle.setVisible(bool(subtitle))
-        hl.addWidget(self.subtitle)
-        outer.addWidget(head)
         body = QWidget()
         self.body = QVBoxLayout(body)
-        self.body.setContentsMargins(22, 18, 22, 10)
+        self.body.setContentsMargins(18, 16, 18, 14)
         self.body.setSpacing(10)
         self.body.setSizeConstraint(QLayout.SetMinimumSize)
+        if heading is not False:
+            t = QLabel(heading or title)
+            t.setObjectName("Section")
+            self.body.addWidget(t)
+            self.subtitle = QLabel(subtitle)
+            self.subtitle.setObjectName("Muted")
+            self.subtitle.setWordWrap(True)
+            self.subtitle.setVisible(bool(subtitle))
+            self.body.addWidget(self.subtitle)
+            self.body.addSpacing(2)
         outer.addWidget(body, 1)
         foot = QWidget()
+        foot.setObjectName("DlgFoot")
+        foot.setAttribute(Qt.WA_StyledBackground, True)
         self.foot = QHBoxLayout(foot)
-        self.foot.setContentsMargins(22, 10, 22, 18)
-        self.foot.setSpacing(10)
+        self.foot.setContentsMargins(18, 10, 18, 10)
+        self.foot.setSpacing(8)
         self.foot.addStretch(1)
         outer.addWidget(foot)
 
-    def add_button(self, text, kind=None, slot=None):
-        b = btn(text, kind, slot)
-        b.setMinimumWidth(120)
+    def add_button(self, text, kind=None, slot=None, icon=None):
+        b = btn(text, kind, slot, icon=icon)
+        b.setMinimumWidth(96)
         self.foot.addWidget(b)
         return b
 
 
-_ICONS = {
-    "info": ("ⓘ", theme.ACCENT, "#1d3a52"),
-    "warn": ("⚠", theme.WARN, "#3a2f1c"),
-    "error": ("✕", theme.ERROR, "#3a1c1c"),
-    "ok": ("✓", theme.GREEN, "#1f3a20"),
-}
-
-
-def _icon(kind):
-    ch, fg, bg = _ICONS.get(kind, _ICONS["info"])
-    lb = QLabel(ch)
-    lb.setFixedSize(44, 44)
-    lb.setAlignment(Qt.AlignCenter)
-    lb.setStyleSheet(f"background:{bg}; color:{fg}; border-radius:22px; font-size:18pt; font-weight:800;")
-    return lb
-
-
 def _msg_dialog(parent, title, text, kind, details=None):
-    d = ScopeDialog(parent, title, width=480)
+    d = ScopeDialog(parent, title, width=460, heading=False)
     row = QHBoxLayout()
     row.setSpacing(16)
-    row.addWidget(_icon(kind), 0, Qt.AlignTop)
+    row.addWidget(icon_label(STATUS_ICONS.get(kind, "dialog-information"), 48), 0, Qt.AlignTop)
     col = QVBoxLayout()
+    col.setSpacing(6)
     t = QLabel(text)
     t.setWordWrap(True)
+    t.setObjectName("Section")
     t.setTextInteractionFlags(Qt.TextSelectableByMouse)
     col.addWidget(t)
     if details:
         dl = QLabel(details)
-        dl.setObjectName("Muted")
         dl.setWordWrap(True)
         dl.setTextInteractionFlags(Qt.TextSelectableByMouse)
         col.addWidget(dl)
+    col.addStretch(1)
     row.addLayout(col, 1)
     d.body.addLayout(row)
     return d
@@ -153,22 +211,23 @@ def _msg_dialog(parent, title, text, kind, details=None):
 
 def message(parent, title, text, kind="info", details=None):
     d = _msg_dialog(parent, title, text, kind, details)
-    d.add_button("OK", "blue", d.accept).setDefault(True)
+    d.add_button("OK", "primary", d.accept, icon="dialog-ok").setDefault(True)
     d.exec()
 
 
-def ask(parent, title, text, yes="CONFIRMAR", no="CANCELAR", kind="warn", yes_kind="green", details=None,
-        confirm=None):
+def ask(parent, title, text, yes="Confirmar", no="Cancelar", kind="warn", yes_kind="primary", details=None,
+        confirm=None, yes_icon="dialog-ok"):
     """confirm: texto de um checkbox que precisa ser marcado (ações destrutivas)."""
     d = _msg_dialog(parent, title, text, kind, details)
     ck = None
     if confirm:
         from PySide6.QtWidgets import QCheckBox
         ck = QCheckBox(confirm)
-        ck.setStyleSheet("color:#ff8a8a;")
         d.body.addWidget(ck)
-    d.add_button(no, "cancel", d.reject)
-    ok = d.add_button(yes, yes_kind, d.accept)
+    if yes_kind == "danger" and yes_icon == "dialog-ok":
+        yes_icon = "edit-delete"
+    ok = d.add_button(yes, yes_kind, d.accept, icon=yes_icon)
+    d.add_button(no, None, d.reject, icon="dialog-cancel")
     if ck:
         ok.setEnabled(False)
         ck.toggled.connect(ok.setEnabled)

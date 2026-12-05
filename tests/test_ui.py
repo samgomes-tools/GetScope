@@ -26,7 +26,7 @@ def test_window_pages(home_env, qapp):
     w.m.add("https://example.com/a", formats.choice_from_settings(w.settings), "A", start=False)
     assert w.p_down.tree.topLevelItemCount() == 1
     w.p_down.tree.setCurrentItem(w.p_down.tree.topLevelItem(0))
-    assert w.p_down.s_main.text().endswith("RETOMAR")
+    assert w.p_down.s_main.text() == "Retomar"
     w.m.remove(w.m.jobs[0].id)
     assert w.p_down.tree.topLevelItemCount() == 0
     w.m.save_queue()
@@ -52,9 +52,9 @@ def test_playlist_dialog(home_env, qapp):
     from getscope.core.jobs import Env
     from getscope.ui.dialogs import PlaylistDialog
     d = PlaylistDialog(None, PLAYLIST, Settings(), Env())
-    assert len(d.entries) == 5 and "5 ITENS" in d.ok.text()
+    assert len(d.entries) == 5 and "5 itens" in d.ok.text()
     d.tree.topLevelItem(0).setCheckState(0, Qt.Unchecked)
-    assert len(d.selected()) == 4 and "4 ITENS" in d.ok.text()
+    assert len(d.selected()) == 4 and "4 itens" in d.ok.text()
     d._mark(False)
     assert not d.ok.isEnabled()
 

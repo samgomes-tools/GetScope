@@ -1,4 +1,5 @@
-"""Gera capturas das telas com dados simulados: python3 tools/screenshots.py PASTA [MINIATURAS]"""
+"""Gera capturas das telas com dados simulados:
+python3 tools/screenshots.py PASTA [MINIATURAS] [--light]   (--light: Breeze Claro; padrão: Breeze Escuro)"""
 import os
 import sys
 import time
@@ -18,12 +19,15 @@ from PySide6.QtGui import QPixmap  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 from scopekit import theme  # noqa: E402
 
-out = sys.argv[1]
-thumbs = sys.argv[2] if len(sys.argv) > 2 else None
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+LIGHT = "--light" in sys.argv
+out = args[0]
+thumbs = args[1] if len(args) > 1 else None
 os.makedirs(out, exist_ok=True)
+open(os.path.join(_tmp, "Receita de pão caseiro rápido.mp4"), "wb").close()  # arquivo do histórico existe
 app = QApplication(["x"])
-app.setStyle("Fusion")
-app.setStyleSheet(theme.build_qss())
+app.setApplicationDisplayName("GetScope")
+theme.apply(app, "light" if LIGHT else "dark")
 
 from getscope.core import formats  # noqa: E402
 from getscope.ui import widgets  # noqa: E402
@@ -36,8 +40,28 @@ if thumbs:
         widgets._THUMBS[f"t{i}"] = QPixmap(os.path.join(thumbs, f"thumb{i}.jpg"))
 
 w = MainWindow(startup_checks=False)
-w.settings.update({"download_dir": os.path.expanduser("~/Vídeos/GetScope")})
-w.resize(1360, 820)
+w.settings.update({"download_dir": "/home/samuel/Vídeos/GetScope"})
+w._update_status()
+w.resize(1440, 860)
+
+
+class _ShownPaths:
+    """Mostra caminhos de uma instalação comum no Diagnóstico (os dados reais ficam numa pasta temporária)."""
+    def __getattr__(self, k):
+        from getscope.core import paths
+        return getattr(paths, k)
+
+    @staticmethod
+    def data_dir():
+        return "/home/samuel/.local/share/getscope"
+
+    @staticmethod
+    def bin_dir():
+        return "/home/samuel/.local/share/getscope/bin"
+
+
+from getscope.ui import page_diag  # noqa: E402
+page_diag.paths = _ShownPaths()
 w.show()
 s = w.settings
 c = formats.choice_from_settings(s)
@@ -48,7 +72,7 @@ demo = [
     ("Lofi para estudar — 2 horas", "Youtube", "Lofi Café", dict(c, mode="audio", audio_format="mp3"),
      dict(status="processing", progress=100, stage="Convertendo áudio", total=165e6)),
     ("Receita de pão caseiro rápido", "Instagram", "cozinha.da.vo", dict(c, quality="best"),
-     dict(status="done", progress=100, total=38e6, filepath="/home/samuel/Vídeos/GetScope/Receita.mp4")),
+     dict(status="done", progress=100, total=38e6, filepath=os.path.join(_tmp, "Receita de pão caseiro rápido.mp4"))),
     ("Trailer oficial 4K", "Vimeo", "Estúdio", dict(c, quality=2160, container="mkv"),
      dict(status="paused", progress=27.0, total=1.9e9, downloaded=0.51e9)),
     ("Vídeo privado", "Youtube", "", dict(c, quality=720),
@@ -90,6 +114,7 @@ def step2():
 def step3():
     shot("2-downloads-erro")
     w.go("history")
+    w.p_hist.tree.setCurrentItem(w.p_hist.tree.topLevelItem(0))
 
 
 def step4():

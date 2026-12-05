@@ -27,19 +27,21 @@ class HistoryPage(QWidget):
         tb.setObjectName("Toolbar")
         tb.setAttribute(Qt.WA_StyledBackground, True)
         tl = QHBoxLayout(tb)
-        tl.setContentsMargins(12, 8, 12, 8)
+        tl.setContentsMargins(10, 6, 12, 6)
         tl.setSpacing(4)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("🔍  Buscar no histórico…")
+        self.search.setPlaceholderText("Buscar no histórico…")
+        self.search.addAction(theme.icon("edit-find"), QLineEdit.LeadingPosition)
         self.search.setClearButtonEnabled(True)
+        self.search.setMinimumWidth(240)
         self.search.setMaximumWidth(320)
         self.search.textChanged.connect(self.reload)
         tl.addWidget(self.search)
         tl.addSpacing(8)
-        self.b_open = btn("▶  Abrir arquivo", "tool", self._open)
-        self.b_folder = btn("📁  Abrir pasta", "tool", self._folder)
-        self.b_again = btn("↻  Baixar de novo", "tool", self._again)
-        self.b_rm = btn("✕  Remover do histórico", "tool", self._remove)
+        self.b_open = btn("Abrir arquivo", "tool", self._open, icon="media-playback-start")
+        self.b_folder = btn("Abrir pasta", "tool", self._folder, icon="document-open-folder")
+        self.b_again = btn("Baixar de novo", "tool", self._again, icon="edit-redo")
+        self.b_rm = btn("Remover do histórico", "tool", self._remove, icon="edit-delete")
         for b in (self.b_open, self.b_folder, self.b_again):
             tl.addWidget(b)
         tl.addWidget(vsep())
@@ -49,18 +51,30 @@ class HistoryPage(QWidget):
         self.count.setObjectName("Muted")
         tl.addWidget(self.count)
         tl.addSpacing(10)
-        tl.addWidget(btn("LIMPAR HISTÓRICO", "danger", self._clear))
+        tl.addWidget(btn("Limpar histórico", "danger", self._clear, icon="edit-clear-all"))
         root.addWidget(tb)
 
         self.stack = QStackedWidget()
-        empty = QLabel("Os downloads concluídos aparecem aqui.")
-        empty.setAlignment(Qt.AlignCenter)
-        empty.setObjectName("Muted")
-        empty.setStyleSheet("font-size:12pt;")
+        empty = QWidget()
+        el = QVBoxLayout(empty)
+        el.addStretch(1)
+        ic = QLabel()
+        ic.setPixmap(theme.pixmap("view-history", 64, theme.mix(theme.BG, theme.TEXT, 0.35)))
+        ic.setAlignment(Qt.AlignCenter)
+        el.addWidget(ic)
+        et = QLabel("Nenhum download no histórico")
+        et.setAlignment(Qt.AlignCenter)
+        et.setStyleSheet(f"font-size:{theme.FONT_SIZE + 4:.0f}pt; color:{theme.MUTED};")
+        el.addWidget(et)
+        es = QLabel("Os downloads concluídos aparecem aqui.")
+        es.setObjectName("Muted")
+        es.setAlignment(Qt.AlignCenter)
+        el.addWidget(es)
+        el.addStretch(2)
         self.empty = empty
         self.stack.addWidget(empty)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["DATA", "TÍTULO", "SITE", "FORMATO", "TAMANHO", "ARQUIVO"])
+        self.tree.setHeaderLabels(["Data", "Título", "Site", "Formato", "Tamanho", "Arquivo"])
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
@@ -96,7 +110,7 @@ class HistoryPage(QWidget):
             it.setToolTip(5, path)
             if not exists:
                 for c in range(6):
-                    it.setForeground(c, QColor("#6e7a86"))
+                    it.setForeground(c, QColor(theme.DISABLED))
             self.tree.addTopLevelItem(it)
             n += 1
         total = len(self.h.items)
@@ -143,7 +157,7 @@ class HistoryPage(QWidget):
         if ask(self, "Limpar histórico",
                "Apagar todo o histórico de downloads?",
                details="Só a lista é apagada. Os arquivos baixados continuam na pasta.",
-               yes="LIMPAR", yes_kind="danger", kind="error",
+               yes="Limpar", yes_kind="danger", kind="warn",
                confirm=f"Sim, apagar os {len(self.h.items)} itens do histórico"):
             self.h.clear()
             self.reload()
@@ -152,12 +166,10 @@ class HistoryPage(QWidget):
         if not self._sel():
             return
         m = QMenu(self)
-        m.addAction("▶  Abrir arquivo", self._open)
-        m.addAction("📁  Abrir pasta", self._folder)
-        m.addAction("↻  Baixar de novo", self._again)
+        m.addAction(theme.icon("media-playback-start"), "Abrir arquivo", self._open)
+        m.addAction(theme.icon("document-open-folder"), "Abrir pasta", self._folder)
+        m.addAction(theme.icon("edit-redo"), "Baixar de novo", self._again)
         m.addSeparator()
-        m.addAction("✕  Remover do histórico", self._remove)
+        m.addAction(theme.icon("edit-delete"), "Remover do histórico", self._remove)
         m.exec(self.tree.viewport().mapToGlobal(pos))
 
-
-_ = theme

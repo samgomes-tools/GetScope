@@ -2,6 +2,8 @@
 
 Baixe vídeos e áudios do YouTube e de mais de 1.000 sites (Instagram, TikTok, X, Facebook, Vimeo, Twitch, SoundCloud…), em um AppImage para Linux. Usa o [yt-dlp](https://github.com/yt-dlp/yt-dlp) como motor.
 
+A interface segue o padrão visual do **KDE Plasma (Breeze)**: barra lateral de navegação, ícones Breeze, botões e mensagens como nos apps do KDE, e as cores, a cor de destaque e a fonte do esquema que você usa no Plasma.
+
 ![Downloads](docs/img/downloads.png)
 
 ## Capturas
@@ -19,9 +21,16 @@ Baixe vídeos e áudios do YouTube e de mais de 1.000 sites (Instagram, TikTok, 
 | Configurações | Erro com dica de solução |
 |---|---|
 | ![Configurações](docs/img/configuracoes.png) | ![Erro](docs/img/downloads-erro.png) |
-| Pasta, formato padrão, limite de velocidade e cookies do navegador. | Mensagens em português explicando o que fazer. |
+| Pasta, formato padrão, limite de velocidade, cookies do navegador e aparência. | Mensagens em português explicando o que fazer. |
 
-<p align="center"><img src="docs/img/sobre.png" alt="Sobre" width="420"></p>
+| Breeze Claro | Breeze Claro — Diagnóstico |
+|---|---|
+| ![Downloads no Breeze Claro](docs/img/downloads-claro.png) | ![Diagnóstico no Breeze Claro](docs/img/diagnostico-claro.png) |
+| Com o Plasma no tema claro, o GetScope acompanha. | As cores de status (positivo, aviso, erro) vêm do esquema em uso. |
+
+| Sobre | Mensagem de erro |
+|---|---|
+| ![Sobre](docs/img/sobre.png) | ![Mensagem de erro](docs/img/mensagem-erro.png) |
 
 > As miniaturas das capturas são imagens de exemplo; no app aparece a capa de cada vídeo.
 
@@ -45,15 +54,19 @@ Baixe vídeos e áudios do YouTube e de mais de 1.000 sites (Instagram, TikTok, 
   - limite de velocidade e modelo de nome do arquivo;
   - cookies do navegador, para vídeos com restrição de idade ou quando o YouTube pede para confirmar que você não é um robô.
 - **Erros:** mensagens em português, com a dica de como resolver.
+- **Aparência (padrão KDE):**
+  - **Seguir o sistema** (padrão): lê o esquema de cores, a cor de destaque e a fonte do KDE Plasma (`~/.config/kdeglobals`). Fora do KDE, usa o Breeze Escuro.
+  - Ou fixe **Breeze Escuro** / **Breeze Claro** em Configurações › Aparência (vale ao reiniciar).
+  - Ícones Breeze embutidos, recoloridos conforme o esquema; aparecem iguais em qualquer distro.
 
 ## Estrutura
 
 ```
 getscope/core/    motor (yt-dlp), fila, histórico, dependências, rede — sem interface
 getscope/ui/      janela, abas e diálogos
-scopekit/         tema e componentes visuais compartilhados com os outros apps *Scope
+scopekit/         tema Breeze (KDE), ícones e componentes visuais compartilhados com os outros apps *Scope
 tests/            testes automáticos (python3 -m pytest)
-tools/            screenshots.py (gera as capturas de docs/img com dados simulados)
+tools/            screenshots.py (gera as capturas de docs/img com dados simulados; --light para o Breeze Claro)
 docs/img/         capturas usadas neste README
 build.sh          gera o AppImage
 ```
@@ -69,12 +82,18 @@ pip install PySide6-Essentials pyinstaller "yt-dlp[default]"
 ./build.sh                      # precisa do appimagetool no PATH (ou APPIMAGETOOL=...)
 ```
 
+O AppImage gerado num Ubuntu 24.04 precisa de glibc 2.38 ou mais nova (Ubuntu 24.04+, Fedora 39+, Debian 13, Arch, openSUSE Tumbleweed). Para rodar em distros mais antigas, gere o AppImage numa distro mais antiga.
+
 Diagnóstico sem interface:
 
 ```bash
 ./GetScope-*.AppImage --engine-info
 ./GetScope-*.AppImage --selftest URL PASTA
 ```
+
+## Licenças
+
+GetScope: GPL-3.0 (veja `LICENSE`). Ícones em `scopekit/icons`: subconjunto do [Breeze](https://invent.kde.org/frameworks/breeze-icons), do KDE, LGPL-3.0-or-later.
 
 ## Aviso
 

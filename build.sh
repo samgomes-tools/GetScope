@@ -20,6 +20,7 @@ rm -rf build AppDir
 pyinstaller --noconfirm --clean --onedir --windowed --name getscope \
   --distpath build/dist --workpath build/work --specpath build \
   --collect-all yt_dlp_ejs --collect-submodules yt_dlp --collect-data certifi \
+  --add-data "$PWD/scopekit/icons:scopekit/icons" --hidden-import PySide6.QtSvg \
   --hidden-import getscope._bundled \
   --exclude-module tkinter --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml \
   --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf --exclude-module PySide6.QtOpenGL \

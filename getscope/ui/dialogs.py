@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFileDialog, 
                                QWidget, QAbstractItemView)
 
 from scopekit import theme
-from scopekit.ui import ScopeDialog, btn
+from scopekit.ui import MessageBar, ScopeDialog, btn, set_icon
 
 from ..app import APP_NAME, AUTHOR, TAGLINE, VERSION
 from ..core import engine, formats
@@ -26,14 +26,15 @@ class FormatOptions(QWidget):
         lay.setSpacing(10)
 
         row = QHBoxLayout()
-        row.setSpacing(18)
-        self.rb_video = QRadioButton("🎬  Vídeo")
-        self.rb_audio = QRadioButton("🎵  Somente áudio")
+        row.setSpacing(10)
+        self.rb_video = QRadioButton("Vídeo")
+        self.rb_audio = QRadioButton("Somente áudio")
         self.group = QButtonGroup(self)
         self.group.addButton(self.rb_video)
         self.group.addButton(self.rb_audio)
-        row.addWidget(self._lbl("TIPO"))
+        row.addWidget(self._lbl("Tipo:"))
         row.addWidget(self.rb_video)
+        row.addSpacing(8)
         row.addWidget(self.rb_audio)
         row.addStretch(1)
         lay.addLayout(row)
@@ -47,10 +48,10 @@ class FormatOptions(QWidget):
         self.cb_container = QComboBox()
         for c in formats.CONTAINERS:
             self.cb_container.addItem(c.upper(), c)
-        vl.addWidget(self._lbl("QUALIDADE"))
+        vl.addWidget(self._lbl("Qualidade:"))
         vl.addWidget(self.cb_quality, 1)
         vl.addSpacing(8)
-        vl.addWidget(self._lbl("FORMATO"))
+        vl.addWidget(self._lbl("Formato:"))
         vl.addWidget(self.cb_container)
         lay.addWidget(self.video_box)
 
@@ -64,23 +65,26 @@ class FormatOptions(QWidget):
         self.cb_aq = QComboBox()
         for k, v in formats.AUDIO_QUALITIES:
             self.cb_aq.addItem(v, k)
-        al.addWidget(self._lbl("FORMATO"))
+        al.addWidget(self._lbl("Formato:"))
         al.addWidget(self.cb_afmt, 1)
         al.addSpacing(8)
-        al.addWidget(self._lbl("QUALIDADE"))
+        al.addWidget(self._lbl("Qualidade:"))
         al.addWidget(self.cb_aq)
         lay.addWidget(self.audio_box)
 
         ex = QHBoxLayout()
-        ex.setSpacing(18)
+        ex.setSpacing(10)
+        ex.addSpacing(72)
         self.ck_thumb = QCheckBox("Embutir capa")
         self.ck_meta = QCheckBox("Embutir metadados e capítulos")
         ex.addWidget(self.ck_thumb)
+        ex.addSpacing(8)
         ex.addWidget(self.ck_meta)
         ex.addStretch(1)
         lay.addLayout(ex)
         sub = QHBoxLayout()
         sub.setSpacing(10)
+        sub.addSpacing(72)
         self.ck_subs = QCheckBox("Baixar legendas")
         self.ed_langs = QLineEdit()
         self.ed_langs.setPlaceholderText("idiomas, ex.: pt,en")
@@ -112,8 +116,8 @@ class FormatOptions(QWidget):
     @staticmethod
     def _lbl(t):
         lb = QLabel(t)
-        lb.setObjectName("Key")
-        lb.setStyleSheet("font-size:8pt; font-weight:700; letter-spacing:1px;")
+        lb.setMinimumWidth(72)
+        lb.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         return lb
 
     def set_heights(self, heights):
@@ -189,9 +193,9 @@ class FormatOptions(QWidget):
 def _folder_row(dialog, path):
     row = QHBoxLayout()
     row.setSpacing(8)
-    lb = QLabel("SALVAR EM")
-    lb.setObjectName("Key")
-    lb.setStyleSheet("font-size:8pt; font-weight:700; letter-spacing:1px;")
+    lb = QLabel("Salvar em:")
+    lb.setMinimumWidth(72)
+    lb.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
     ed = QLineEdit(path)
 
     def pick():
@@ -200,23 +204,14 @@ def _folder_row(dialog, path):
             ed.setText(d)
     row.addWidget(lb)
     row.addWidget(ed, 1)
-    row.addWidget(btn("📁  Escolher…", None, pick))
+    row.addWidget(btn("Escolher…", None, pick, icon="document-open-folder"))
     return row, ed
 
 
 def _ffmpeg_note(parent_layout, on_diag):
-    w = QWidget()
-    w.setObjectName("Banner")
-    w.setAttribute(Qt.WA_StyledBackground, True)
-    l = QHBoxLayout(w)
-    l.setContentsMargins(12, 8, 8, 8)
-    t = QLabel("⚠  FFmpeg não encontrado: o vídeo fica limitado ao arquivo único (geralmente 360p) "
-               "e o áudio não pode ser convertido.")
-    t.setObjectName("BannerText")
-    t.setWordWrap(True)
-    l.addWidget(t, 1)
-    if on_diag:
-        l.addWidget(btn("INSTALAR", "green", on_diag))
+    w = MessageBar(closable=False)
+    w.set_message("FFmpeg não encontrado: o vídeo fica limitado ao arquivo único (geralmente 360p) "
+                  "e o áudio não pode ser convertido.", "warn", "Instalar" if on_diag else None, on_diag, "download")
     parent_layout.addWidget(w)
 
 
@@ -224,7 +219,7 @@ class VideoDialog(ScopeDialog):
     """Prévia de um vídeo e escolha do formato."""
 
     def __init__(self, parent, info, settings, env, on_diag=None):
-        super().__init__(parent, "Baixar vídeo", info.get("extractor_key") or "", width=720)
+        super().__init__(parent, "Baixar vídeo", width=720, heading=False)
         self.info = info
         has_ff = bool(env.ffmpeg)
         top = QHBoxLayout()
@@ -237,7 +232,7 @@ class VideoDialog(ScopeDialog):
         t = QLabel(info.get("title") or "Sem título")
         t.setObjectName("Title")
         t.setWordWrap(True)
-        t.setStyleSheet("font-size:14pt; font-weight:300;")
+        t.setStyleSheet(f"font-size:{theme.FONT_SIZE + 3:.0f}pt;")
         col.addWidget(t)
         kv = KeyVal()
         kv.set("Canal", info.get("uploader") or info.get("channel") or info.get("uploader_id"))
@@ -268,9 +263,9 @@ class VideoDialog(ScopeDialog):
         self.body.addWidget(self.opts)
         row, self.ed_folder = _folder_row(self, settings["download_dir"])
         self.body.addLayout(row)
-        self.add_button("CANCELAR", "cancel", self.reject)
-        self.ok = self.add_button("⬇  BAIXAR", "green", self.accept)
+        self.ok = self.add_button("Baixar", "primary", self.accept, icon="download")
         self.ok.setDefault(True)
+        self.add_button("Cancelar", None, self.reject, icon="dialog-cancel")
 
     def result_data(self):
         return self.opts.choice(), self.ed_folder.text().strip()
@@ -298,27 +293,29 @@ class PlaylistDialog(ScopeDialog):
         self.entries = playlist_entries(info)
         n = len(self.entries)
         title = info.get("title") or "Playlist"
-        sub = f"{title}  ·  {n} {'item' if n == 1 else 'itens'}"
+        sub = f"{n} {'item' if n == 1 else 'itens'}"
         if info.get("uploader") or info.get("channel"):
             sub += f"  ·  {info.get('uploader') or info.get('channel')}"
-        super().__init__(parent, "Baixar playlist", sub, width=760)
+        super().__init__(parent, "Baixar playlist", sub, width=760, heading=title)
         self.info = info
         has_ff = bool(env.ffmpeg)
         tools = QHBoxLayout()
-        tools.addWidget(btn("☑  Marcar todos", "tool", lambda: self._mark(True)))
-        tools.addWidget(btn("☐  Desmarcar todos", "tool", lambda: self._mark(False)))
+        tools.addWidget(btn("Marcar todos", "tool", lambda: self._mark(True), icon="edit-select-all"))
+        tools.addWidget(btn("Desmarcar todos", "tool", lambda: self._mark(False), icon="edit-select-none"))
         tools.addStretch(1)
         self.count = QLabel()
         self.count.setObjectName("Muted")
         tools.addWidget(self.count)
         self.body.addLayout(tools)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["#", "TÍTULO", "DURAÇÃO"])
+        self.tree.setObjectName("Framed")
+        self.tree.setHeaderLabels(["#", "Título", "Duração"])
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setSelectionMode(QAbstractItemView.NoSelection)
         self.tree.setMinimumHeight(240)
         h = self.tree.header()
+        h.setStretchLastSection(False)
         h.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         h.setSectionResizeMode(1, QHeaderView.Stretch)
         h.setSectionResizeMode(2, QHeaderView.ResizeToContents)
@@ -336,12 +333,15 @@ class PlaylistDialog(ScopeDialog):
         self.body.addWidget(self.opts)
         self.ck_sub = QCheckBox("Salvar numa subpasta com o nome da playlist")
         self.ck_sub.setChecked(bool(settings["playlist_subfolder"]))
-        self.body.addWidget(self.ck_sub)
+        srow = QHBoxLayout()
+        srow.addSpacing(82)
+        srow.addWidget(self.ck_sub, 1)
+        self.body.addLayout(srow)
         row, self.ed_folder = _folder_row(self, settings["download_dir"])
         self.body.addLayout(row)
-        self.add_button("CANCELAR", "cancel", self.reject)
-        self.ok = self.add_button("⬇  BAIXAR", "green", self.accept)
+        self.ok = self.add_button("Baixar", "primary", self.accept, icon="download")
         self.ok.setDefault(True)
+        self.add_button("Cancelar", None, self.reject, icon="dialog-cancel")
         self.resize(780, 720)
         self._update_count()
 
@@ -363,7 +363,7 @@ class PlaylistDialog(ScopeDialog):
     def _update_count(self):
         n = len(self.selected())
         self.count.setText(f"{n} de {len(self.entries)} selecionados")
-        self.ok.setText(f"⬇  BAIXAR {n} {'ITEM' if n == 1 else 'ITENS'}")
+        self.ok.setText(f"Baixar {n} {'item' if n == 1 else 'itens'}")
         self.ok.setEnabled(n > 0)
 
     def result_data(self):
@@ -372,7 +372,7 @@ class PlaylistDialog(ScopeDialog):
 
 class AboutDialog(ScopeDialog):
     def __init__(self, parent, env):
-        super().__init__(parent, "Sobre", width=520)
+        super().__init__(parent, f"Sobre o {APP_NAME}", width=520, heading=False)
         row = QHBoxLayout()
         row.setSpacing(18)
         lg = QLabel()
@@ -380,9 +380,9 @@ class AboutDialog(ScopeDialog):
         row.addWidget(lg, 0, Qt.AlignTop)
         col = QVBoxLayout()
         col.setSpacing(4)
-        name = QLabel(APP_NAME.upper())
+        name = QLabel(APP_NAME)
         name.setObjectName("AppName")
-        name.setStyleSheet("font-size:20pt;")
+        name.setStyleSheet(f"font-size:{theme.FONT_SIZE + 8:.0f}pt; font-weight:400;")
         col.addWidget(name)
         v = QLabel(f"Versão {VERSION}")
         v.setObjectName("Muted")
@@ -391,11 +391,11 @@ class AboutDialog(ScopeDialog):
         tg.setWordWrap(True)
         col.addWidget(tg)
         col.addSpacing(6)
-        by = QLabel(f"Desenvolvido por <b style='color:#ffffff'>{AUTHOR}</b>")
+        by = QLabel(f"Desenvolvido por <b>{AUTHOR}</b>")
         col.addWidget(by)
         row.addLayout(col, 1)
         self.body.addLayout(row)
-        sec = QLabel("COMPONENTES")
+        sec = QLabel("Componentes")
         sec.setObjectName("Section")
         self.body.addWidget(sec)
         kv = KeyVal()
@@ -416,4 +416,6 @@ class AboutDialog(ScopeDialog):
         note.setObjectName("Muted")
         note.setWordWrap(True)
         self.body.addWidget(note)
-        self.add_button("FECHAR", "blue", self.accept).setDefault(True)
+        b = self.add_button("Fechar", None, self.accept)
+        set_icon(b, "window-close", mono=True)
+        b.setDefault(True)
