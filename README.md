@@ -6,6 +6,15 @@ A interface segue o padrão visual do **KDE Plasma (Breeze)**: barra lateral de 
 
 ![Downloads](docs/img/downloads.png)
 
+## Baixar
+
+Baixe o `GetScope-1.1.0-x86_64.AppImage` em [Releases](https://github.com/samgomes-tools/GetScope/releases/latest), depois:
+
+```bash
+chmod +x GetScope-1.1.0-x86_64.AppImage
+./GetScope-1.1.0-x86_64.AppImage
+```
+
 ## Capturas
 
 | Baixar vídeo | Baixar playlist |
