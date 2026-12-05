@@ -4,7 +4,7 @@ Baixe vídeos e áudios do YouTube e de mais de 1.000 sites (Instagram, TikTok, 
 
 A interface segue o padrão visual do **KDE Plasma (Breeze)**: barra lateral de navegação, ícones Breeze, botões e mensagens como nos apps do KDE, e as cores, a cor de destaque e a fonte do esquema que você usa no Plasma.
 
-![Downloads](docs/img/downloads.png)
+![Downloads](docs/img/v1.1/downloads.png)
 
 ## Baixar
 
@@ -19,27 +19,27 @@ chmod +x GetScope-1.1.0-x86_64.AppImage
 
 | Baixar vídeo | Baixar playlist |
 |---|---|
-| ![Baixar vídeo](docs/img/baixar-video.png) | ![Baixar playlist](docs/img/baixar-playlist.png) |
+| ![Baixar vídeo](docs/img/v1.1/baixar-video.png) | ![Baixar playlist](docs/img/v1.1/baixar-playlist.png) |
 | Prévia com miniatura, canal e duração; qualidade com o tamanho estimado, ou só o áudio. | Marque os itens, escolha vídeo ou só áudio para a playlist inteira e salve numa subpasta. |
 
 | Histórico | Diagnóstico |
 |---|---|
-| ![Histórico](docs/img/historico.png) | ![Diagnóstico](docs/img/diagnostico.png) |
+| ![Histórico](docs/img/v1.1/historico.png) | ![Diagnóstico](docs/img/v1.1/diagnostico.png) |
 | Busca, abrir arquivo ou pasta e baixar de novo. | Atualiza o motor e instala FFmpeg e Deno com um clique. |
 
 | Configurações | Erro com dica de solução |
 |---|---|
-| ![Configurações](docs/img/configuracoes.png) | ![Erro](docs/img/downloads-erro.png) |
+| ![Configurações](docs/img/v1.1/configuracoes.png) | ![Erro](docs/img/v1.1/downloads-erro.png) |
 | Pasta, formato padrão, limite de velocidade, cookies do navegador e aparência. | Mensagens em português explicando o que fazer. |
 
 | Breeze Claro | Breeze Claro — Diagnóstico |
 |---|---|
-| ![Downloads no Breeze Claro](docs/img/downloads-claro.png) | ![Diagnóstico no Breeze Claro](docs/img/diagnostico-claro.png) |
+| ![Downloads no Breeze Claro](docs/img/v1.1/downloads-claro.png) | ![Diagnóstico no Breeze Claro](docs/img/v1.1/diagnostico-claro.png) |
 | Com o Plasma no tema claro, o GetScope acompanha. | As cores de status (positivo, aviso, erro) vêm do esquema em uso. |
 
 | Sobre | Mensagem de erro |
 |---|---|
-| ![Sobre](docs/img/sobre.png) | ![Mensagem de erro](docs/img/mensagem-erro.png) |
+| ![Sobre](docs/img/v1.1/sobre.png) | ![Mensagem de erro](docs/img/v1.1/mensagem-erro.png) |
 
 > As miniaturas das capturas são imagens de exemplo; no app aparece a capa de cada vídeo.
 
@@ -76,7 +76,7 @@ getscope/ui/      janela, abas e diálogos
 scopekit/         tema Breeze (KDE), ícones e componentes visuais compartilhados com os outros apps *Scope
 tests/            testes automáticos (python3 -m pytest)
 tools/            screenshots.py (gera as capturas de docs/img com dados simulados; --light para o Breeze Claro)
-docs/img/         capturas usadas neste README
+docs/img/v1.1/    capturas usadas neste README
 build.sh          gera o AppImage
 ```
 
