@@ -1,6 +1,6 @@
 """Widgets de apoio: logo, miniaturas, linhas chave/valor e cartões."""
-from PySide6.QtCore import QPointF, QRectF, Qt, QThreadPool
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPixmap, QPolygonF, QIcon
+from PySide6.QtCore import QRectF, Qt, QThreadPool
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPixmap, QIcon
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from scopekit import theme
@@ -10,42 +10,21 @@ from ..core.jobs import FetchWorker
 _THUMBS = {}
 
 
-def paint_logo(p, size):
-    """Logo do GetScope (estilo dos ícones Breeze): quadrado arredondado azul, tela com play e seta."""
-    p.setRenderHint(QPainter.Antialiasing)
-    s = float(size)
-    g = QLinearGradient(0, 0, 0, s)
-    g.setColorAt(0, QColor("#3daee9"))
-    g.setColorAt(1, QColor("#1d99f3"))
-    path = QPainterPath()
-    path.addRoundedRect(QRectF(s * 0.04, s * 0.04, s * 0.92, s * 0.92), s * 0.2, s * 0.2)
-    p.fillPath(path, g)
-    # tela
-    p.setPen(Qt.NoPen)
-    p.setBrush(QColor(35, 38, 41, 70))
-    p.drawRoundedRect(QRectF(s * 0.18, s * 0.2, s * 0.64, s * 0.42), s * 0.06, s * 0.06)
-    # play
-    p.setBrush(QColor("#ffffff"))
-    p.drawPolygon(QPolygonF([QPointF(s * 0.45, s * 0.29), QPointF(s * 0.45, s * 0.53), QPointF(s * 0.6, s * 0.41)]))
-    # seta de download
-    p.setBrush(QColor("#27ae60"))
-    p.drawRect(QRectF(s * 0.45, s * 0.6, s * 0.1, s * 0.12))
-    p.drawPolygon(QPolygonF([QPointF(s * 0.34, s * 0.7), QPointF(s * 0.66, s * 0.7), QPointF(s * 0.5, s * 0.84)]))
+def paint_logo(p, size, style=None):
+    """Logo do GetScope no estilo escolhido em Configurações › Aparência (ver app_icons)."""
+    from . import app_icons
+    app_icons.paint(p, size, style)
 
 
-def logo_pixmap(size):
-    pm = QPixmap(size, size)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    paint_logo(p, size)
-    p.end()
-    return pm
+def logo_pixmap(size, style=None):
+    from . import app_icons
+    return app_icons.pixmap(size, style)
 
 
-def app_icon():
+def app_icon(style=None):
     ic = QIcon()
-    for s in (16, 24, 32, 48, 64, 128, 256):
-        ic.addPixmap(logo_pixmap(s))
+    for s in (16, 22, 24, 32, 48, 64, 128, 256):
+        ic.addPixmap(logo_pixmap(s, style))
     return ic
 
 
