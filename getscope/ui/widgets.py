@@ -1,6 +1,7 @@
 """Widgets de apoio: logo, miniaturas, linhas chave/valor e cartões."""
-from PySide6.QtCore import QRectF, Qt, QThreadPool
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPixmap, QIcon
+from PySide6.QtCore import QPointF, QRectF, Qt, QThreadPool
+from PySide6.QtGui import (QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF,
+                           QRadialGradient)
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from scopekit import theme
@@ -10,21 +11,71 @@ from ..core.jobs import FetchWorker
 _THUMBS = {}
 
 
-def paint_logo(p, size, style=None):
-    """Logo do GetScope no estilo escolhido em Configurações › Aparência (ver app_icons)."""
-    from . import app_icons
-    app_icons.paint(p, size, style)
+def paint_logo(p, size):
+    """Logo do GetScope no estilo dos ícones de apps do Plasma 6: lente de mira azul (o "Scope" do nome)
+    com a seta de download dentro, sobre um quadrado arredondado escuro."""
+    p.setRenderHint(QPainter.Antialiasing)
+    s = float(size)
+    base = QRectF(s * 0.06, s * 0.05, s * 0.88, s * 0.88)
+    radius = s * 0.19
+    if s >= 48:  # sombra suave, só onde aparece
+        for i, a in ((3, 18), (2, 26), (1, 34)):
+            path = QPainterPath()
+            path.addRoundedRect(base.adjusted(-i * s / 256, i * s / 128, i * s / 256, i * s / 96), radius, radius)
+            p.fillPath(path, QColor(0, 0, 0, a))
+    path = QPainterPath()
+    path.addRoundedRect(base, radius, radius)
+    g = QLinearGradient(0, base.top(), 0, base.bottom())
+    g.setColorAt(0, QColor("#3b4045"))
+    g.setColorAt(1, QColor("#232629"))
+    p.fillPath(path, g)
+    hl = QLinearGradient(0, base.top(), 0, base.center().y())
+    hl.setColorAt(0, QColor(255, 255, 255, 38))
+    hl.setColorAt(1, QColor(255, 255, 255, 0))
+    p.fillPath(path, hl)
+    # lente
+    c = QPointF(s * 0.5, s * 0.47)
+    r = s * 0.27
+    glow = QRadialGradient(c, r)
+    glow.setColorAt(0, QColor(61, 174, 233, 90))
+    glow.setColorAt(1, QColor(61, 174, 233, 0))
+    p.setPen(Qt.NoPen)
+    p.setBrush(glow)
+    p.drawEllipse(c, r, r)
+    pen = QPen(QColor("#3daee9"), s * 0.05)
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    p.drawEllipse(c, r, r)
+    pen.setWidthF(s * 0.035)
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+        p.drawLine(QPointF(c.x() + dx * r * 1.12, c.y() + dy * r * 1.12),
+                   QPointF(c.x() + dx * r * 1.38, c.y() + dy * r * 1.38))
+    # seta de download
+    w, h = r * 0.95, r * 1.25
+    top = c.y() - r * 0.6
+    sw, head = w * 0.34, h * 0.52
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor("#fcfcfc"))
+    p.drawRoundedRect(QRectF(c.x() - sw / 2, top, sw, h - head + s * 0.01), s * 0.012, s * 0.012)
+    p.drawPolygon(QPolygonF([QPointF(c.x() - w / 2, top + h - head), QPointF(c.x() + w / 2, top + h - head),
+                             QPointF(c.x(), top + h)]))
 
 
-def logo_pixmap(size, style=None):
-    from . import app_icons
-    return app_icons.pixmap(size, style)
+def logo_pixmap(size):
+    pm = QPixmap(size, size)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    paint_logo(p, size)
+    p.end()
+    return pm
 
 
-def app_icon(style=None):
+def app_icon():
     ic = QIcon()
     for s in (16, 22, 24, 32, 48, 64, 128, 256):
-        ic.addPixmap(logo_pixmap(s, style))
+        ic.addPixmap(logo_pixmap(s))
     return ic
 
 

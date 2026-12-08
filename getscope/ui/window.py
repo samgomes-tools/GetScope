@@ -330,7 +330,7 @@ class MainWindow(QMainWindow):
             return
         title = "Download concluído" if job.status == "done" else "Falha no download"
         body = job.title if job.status == "done" else f"{job.title}\n{job.error or ''}"
-        icon = os.path.join(paths.data_dir(), "getscope.png")
+        icon = os.path.join(paths.data_dir(), "getscope-icon.png")  # nome novo: ícone novo
         if not os.path.exists(icon):
             logo_pixmap(128).save(icon)
         try:
