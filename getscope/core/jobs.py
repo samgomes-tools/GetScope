@@ -543,7 +543,8 @@ class AnalyzeWorker(QRunnable):
             if self.env.js_param:
                 opts["js_runtimes"] = self.env.js_param
             if self.settings.get("cookies_browser"):
-                opts["cookiesfrombrowser"] = (self.settings["cookies_browser"],)
+                from . import browsers
+                opts["cookiesfrombrowser"] = browsers.ytdlp_spec(self.settings["cookies_browser"])
             with yt.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(self.url, download=False, process=True)
                 info = ydl.sanitize_info(info)

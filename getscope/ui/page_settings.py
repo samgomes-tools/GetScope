@@ -6,9 +6,12 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, Q
                                QLineEdit, QSpinBox, QVBoxLayout, QWidget)
 
 from scopekit import theme
-from scopekit.ui import ask, btn
+import threading
 
-from ..core import formats, paths
+from scopekit import anim
+from scopekit.ui import MessageBar, ask, btn
+
+from ..core import browsers, formats, paths
 from ..core.settings import COOKIE_BROWSERS, NAME_TEMPLATES
 from .dialogs import FormatOptions
 from .widgets import card, centered_scroll
@@ -40,6 +43,7 @@ def _hint(t):
 
 class SettingsPage(QWidget):
     saved = Signal()
+    _cookie_result = Signal(object)
 
     def __init__(self, settings):
         super().__init__()
@@ -92,11 +96,24 @@ class SettingsPage(QWidget):
         for k, label in COOKIE_BROWSERS:
             self.cb_cookies.addItem(label, k)
         self.cb_cookies.setMaximumWidth(260)
-        f.addRow(_key("Usar cookies do navegador"), self.cb_cookies)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(self.cb_cookies)
+        self.bt_cookies = btn("Testar", None, self._test_cookies, "Procura o navegador (inclusive Flatpak e Snap) "
+                              "e tenta ler os cookies dele", icon="dialog-ok")
+        row.addWidget(self.bt_cookies)
+        row.addStretch(1)
+        f.addRow(_key("Usar cookies do navegador"), row)
+        self.cb_cookies.currentIndexChanged.connect(self._cookies_changed)
         cl.addLayout(f)
+        self.cookie_msg = MessageBar(closable=True)
+        self.cookie_msg.hide()
+        cl.addWidget(self.cookie_msg)
+        self._cookie_result.connect(self._show_cookie_result)
         cl.addWidget(_hint("Ajuda com vídeos com restrição de idade, conteúdo de membros ou quando o YouTube pede para "
                            "confirmar que você não é um robô. Os cookies são lidos direto do navegador escolhido, "
-                           "na hora do download, e não são guardados pelo GetScope."))
+                           "na hora do download, e não são guardados pelo GetScope. Funciona também com "
+                           "navegadores instalados por Flatpak ou Snap."))
         lay.addWidget(c)
 
         c, cl = card("Aparência")
@@ -150,6 +167,7 @@ class SettingsPage(QWidget):
         self.ck_notify.setChecked(bool(s["notify_done"]))
         self.fmt.set_choice(formats.choice_from_settings(s))
         self.cb_cookies.setCurrentIndex(max(0, self.cb_cookies.findData(s["cookies_browser"])))
+        self._cookies_changed()
         self.ck_engine.setChecked(bool(s["check_engine_on_start"]))
         self.cb_theme.setCurrentIndex(max(0, self.cb_theme.findData(s["theme"])))
         self.ck_anim.setChecked(bool(s["animations"]))
@@ -157,6 +175,37 @@ class SettingsPage(QWidget):
         self.ck_auto.setChecked(bool(s["auto_install_updates"]))
         self.ck_auto.setEnabled(self.ck_app.isChecked())
         self.status.setText("")
+
+    def _cookies_changed(self):
+        self.bt_cookies.setEnabled(bool(self.cb_cookies.currentData()))
+        anim.reveal(self.cookie_msg, False)
+
+    def _test_cookies(self):
+        br = self.cb_cookies.currentData()
+        if not br:
+            return
+        self.bt_cookies.setEnabled(False)
+        self.bt_cookies.setText("Testando…")
+
+        def work():
+            try:
+                r = browsers.probe(br, fresh=True)
+            except Exception as e:  # noqa: BLE001
+                r = {"browser": br, "kind": "", "error": str(e), "failed": 0, "count": 0, "youtube_login": False}
+            self._cookie_result.emit(r)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_cookie_result(self, r):
+        self.bt_cookies.setText("Testar")
+        self.bt_cookies.setEnabled(bool(self.cb_cookies.currentData()))
+        if r["browser"] != self.cb_cookies.currentData():
+            return
+        text, kind = browsers.describe(r)
+        was = self.cookie_msg.isVisible()
+        self.cookie_msg.set_message(text, kind)
+        if not was:
+            self.cookie_msg.hide()
+        anim.reveal(self.cookie_msg, True)
 
     def _pick(self):
         d = QFileDialog.getExistingDirectory(self, "Pasta padrão", self.ed_dir.text() or os.path.expanduser("~"))
@@ -179,6 +228,8 @@ class SettingsPage(QWidget):
             "auto_install_updates": self.ck_auto.isChecked(),
         }
         vals.update(self.fmt.choice())
+        if vals["cookies_browser"] != self.s["cookies_browser"]:
+            browsers.forget()
         self.s.update(vals)
         self.status.setText("Configurações salvas.")
         self.saved.emit()

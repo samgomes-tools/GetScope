@@ -58,7 +58,8 @@ def build_opts(choice, settings, outdir, has_ffmpeg, js=None, ffmpeg_path=None):
         o["ratelimit"] = rl * 1024
     br = settings.get("cookies_browser")
     if br:
-        o["cookiesfrombrowser"] = (br,)
+        from . import browsers
+        o["cookiesfrombrowser"] = browsers.ytdlp_spec(br)
 
     pps = []
     audio = choice.get("mode") == "audio"
@@ -185,7 +186,8 @@ ERRORS = [
     (r"No space left", "Sem espaço no disco.", "Libere espaço ou escolha outra pasta."),
     (r"Permission denied", "Sem permissão para gravar na pasta escolhida.", "Escolha outra pasta em Configurações."),
     (r"could not find .* cookies|cookies database|Failed to decrypt",
-     "Não foi possível ler os cookies do navegador escolhido.", "Feche o navegador e tente de novo, ou escolha outro."),
+     "Não foi possível ler os cookies do navegador escolhido.",
+     "Use o botão Testar em Configurações › Acesso para ver o que aconteceu, ou escolha outro navegador."),
 ]
 
 
