@@ -24,6 +24,9 @@ DEFAULTS = {
     "notify_done": True,
     "paste_action": "ask",
     "theme": "auto",
+    "check_app_updates": True,
+    "auto_install_updates": True,
+    "animations": True,
 }
 
 NAME_TEMPLATES = {

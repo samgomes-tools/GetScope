@@ -24,11 +24,13 @@ def test_window_pages(home_env, qapp):
         w.go(k)
         assert w.stack.currentWidget() is w.pages[k]
     w.m.add("https://example.com/a", formats.choice_from_settings(w.settings), "A", start=False)
-    assert w.p_down.tree.topLevelItemCount() == 1
-    w.p_down.tree.setCurrentItem(w.p_down.tree.topLevelItem(0))
+    assert w.p_down.list.count() == 1
+    w.p_down.list.setCurrentRow(0)
     assert w.p_down.s_main.text() == "Retomar"
+    row = w.p_down.rows[w.m.jobs[0].id]
+    assert row.selected and row.b_main.toolTip() == "Retomar"
     w.m.remove(w.m.jobs[0].id)
-    assert w.p_down.tree.topLevelItemCount() == 0
+    assert w.p_down.list.count() == 0
     w.m.save_queue()
     w.close()
 
@@ -66,3 +68,29 @@ def test_about(home_env, qapp):
     from PySide6.QtWidgets import QLabel
     texts = " ".join(lb.text() for lb in d.findChildren(QLabel))
     assert "Samuel Gomes" in texts and "steam" not in texts.lower()
+
+
+def test_header_actions_follow_page(home_env, qapp):
+    from getscope.ui.window import MainWindow
+    w = MainWindow(startup_checks=False)
+    for k, p in w.pages.items():
+        w.go(k)
+        assert w.hstack.currentWidget() is p._header_widget
+    w.close()
+
+
+def test_animations_respect_kde_factor(tmp_path, qapp):
+    from scopekit import anim
+    f = tmp_path / "kdeglobals"
+    f.write_text("[KDE]\nAnimationDurationFactor=0\n")
+    try:
+        anim.set_enabled(True, str(f))
+        assert not anim.enabled() and anim.ms(anim.LONG) == 0
+        f.write_text("[KDE]\nAnimationDurationFactor=0.5\n")
+        anim.set_enabled(True, str(f))
+        assert anim.ms(anim.LONG) == 100
+        anim.set_enabled(False, str(f))
+        assert not anim.enabled()
+    finally:
+        anim.set_enabled(True, str(tmp_path / "nada"))
+    assert anim.ms(anim.LONG) == 200

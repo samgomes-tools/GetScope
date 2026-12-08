@@ -430,10 +430,11 @@ QPushButton[kind="tool"] {{ background: transparent; border: 1px solid transpare
 QPushButton[kind="tool"]:hover {{ background: {rgba(a, 0.15)}; border-color: {rgba(a, 0.6)}; }}
 QPushButton[kind="tool"]:pressed {{ background: {rgba(a, 0.3)}; }}
 QPushButton[kind="tool"]:disabled {{ background: transparent; border-color: transparent; }}
+QWidget#NavHighlight {{ background: {rgba(a, 0.28 if DARK else 0.2)}; border: 1px solid {a}; border-radius: {radius}px; }}
 QPushButton[kind="nav"] {{ background: transparent; border: 1px solid transparent; text-align: left;
-    padding: 0 10px; min-height: 34px; max-height: 34px; border-radius: 4px; }}
+    padding: 0 10px; min-height: 36px; max-height: 36px; border-radius: 5px; }}
 QPushButton[kind="nav"]:hover {{ background: {rgba(a, 0.15)}; border-color: {rgba(a, 0.4)}; }}
-QPushButton[kind="nav"][active="true"] {{ background: {rgba(a, 0.3 if DARK else 0.22)}; border-color: {a}; }}
+QPushButton[kind="nav"][active="true"], QPushButton[kind="nav"][active="true"]:hover {{ background: transparent; border-color: transparent; }}
 QPushButton[kind="pill"] {{ background: transparent; border: 1px solid transparent; text-align: left;
     padding: 0 10px; min-height: 30px; max-height: 30px; border-radius: 4px; color: {p["positive"]}; }}
 QPushButton[kind="pill"][state="warn"] {{ color: {p["neutral"]}; }}
@@ -450,6 +451,7 @@ QLineEdit:hover, QSpinBox:hover, QComboBox:hover {{ border-color: {rgba(a, 0.7)}
 QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus {{ border-color: {a}; }}
 QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {{ color: {DISABLED}; background: {w}; }}
 QLineEdit#BigUrl {{ min-height: 28px; padding: 3px 8px; }}
+QLineEdit QToolButton {{ min-height: 0; padding: 0; margin: 0; border: none; background: transparent; }}
 QComboBox {{ background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {btn_top}, stop:1 {btn_bg}); padding-right: 22px; }}
 QComboBox:editable {{ background: {v}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
@@ -474,7 +476,13 @@ QCheckBox:disabled, QRadioButton:disabled {{ color: {DISABLED}; }}
 /* ---- listas e tabelas ---- */
 QTreeWidget, QTableWidget, QListWidget {{ background: {v}; alternate-background-color: {p["view_alt"]};
     border: none; outline: none; }}
-QTreeWidget#Framed {{ border: 1px solid {border}; border-radius: 3px; }}
+QTreeWidget#Framed {{ border: 1px solid {border}; border-radius: {radius}px; }}
+QListWidget#Cards {{ background: {v}; border: none; padding: 4px 0; }}
+QListWidget#Cards::item, QListWidget#Cards::item:hover, QListWidget#Cards::item:selected {{
+    background: transparent; border: none; padding: 0; margin: 0; }}
+QWidget#Hero {{ background: {w}; border-bottom: 1px solid {sep}; }}
+QLabel#RowTitle {{ font-size: {FONT_SIZE + 0.5:.1f}pt; }}
+QLabel#Chip {{ color: {MUTED}; background: {rgba(t, 0.07)}; border-radius: 4px; padding: 1px 6px; }}
 QTreeWidget::item, QTableWidget::item, QListWidget::item {{ padding: 3px 2px; min-height: 26px; border: none; }}
 QTreeWidget::item:hover, QListWidget::item:hover {{ background: {sel_hover}; }}
 QTreeWidget::item:selected, QTableWidget::item:selected, QListWidget::item:selected {{

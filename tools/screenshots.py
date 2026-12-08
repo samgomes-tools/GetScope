@@ -14,9 +14,9 @@ os.environ["XDG_DATA_HOME"] = os.path.join(_tmp, "data")
 
 from getscope.core import engine  # noqa: E402
 engine.activate()
-from PySide6.QtCore import QTimer, Qt  # noqa: E402
+from PySide6.QtCore import QItemSelectionModel, QTimer, Qt  # noqa: E402
 from PySide6.QtGui import QPixmap  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QLabel, QScrollArea  # noqa: E402
 from scopekit import theme  # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -62,6 +62,9 @@ class _ShownPaths:
 
 from getscope.ui import page_diag  # noqa: E402
 page_diag.paths = _ShownPaths()
+for _lb in w.p_set.findChildren(QLabel):
+    if _tmp in _lb.text():
+        _lb.setText(_lb.text().replace(os.path.join(_tmp, "data"), "/home/samuel/.local/share"))
 w.show()
 s = w.settings
 c = formats.choice_from_settings(s)
@@ -103,12 +106,12 @@ def shot(name, widget=None):
 
 def step1():
     w.go("downloads")
-    w.p_down.tree.setCurrentItem(w.p_down.tree.topLevelItem(0))
+    w.p_down.list.setCurrentRow(0)
 
 
 def step2():
     shot("1-downloads")
-    w.p_down.tree.setCurrentItem(w.p_down.tree.topLevelItem(4))
+    w.p_down.list.setCurrentRow(4, QItemSelectionModel.ClearAndSelect)
 
 
 def step3():
@@ -121,6 +124,13 @@ def step4():
     shot("3-historico")
     w.env.ffmpeg = None
     w.env.js = []
+    # simula o GetScope rodando como AppImage, com uma versão nova publicada no GitHub
+    from getscope.core import updater
+    updater.appimage_path = lambda: "/home/samuel/Aplicativos/GetScope.AppImage"
+    updater.can_self_update = lambda: True
+    w.p_diag.release = updater.parse_release({"tag_name": "1.3.0", "assets": [
+        {"name": "GetScope-1.3.0-x86_64.AppImage", "browser_download_url": "https://exemplo.com/a"}]})
+    w.p_diag.app_state = ("Versão 1.3.0 disponível.", theme.ACCENT)
     w.p_diag._rebuild()
     w._update_status()
     w._first_run_hint()
@@ -138,6 +148,9 @@ def step5():
 
 def step6():
     shot("5-configuracoes")
+    sc = w.p_set.findChild(QScrollArea)
+    sc.verticalScrollBar().setValue(sc.verticalScrollBar().maximum())
+    shot("5b-configuracoes-aparencia")
     info = {"title": "Como montar um PC gamer em 2026 — guia completo", "uploader": "Canal Hardware",
             "duration": 1834, "extractor_key": "Youtube", "view_count": 1284033, "upload_date": "20261110",
             "thumbnails": [{"url": "t1"}] if thumbs else [],

@@ -2,8 +2,8 @@
 import os
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLayout,
-                               QLineEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+                               QLineEdit, QSpinBox, QVBoxLayout, QWidget)
 
 from scopekit import theme
 from scopekit.ui import ask, btn
@@ -11,7 +11,7 @@ from scopekit.ui import ask, btn
 from ..core import formats, paths
 from ..core.settings import COOKIE_BROWSERS, NAME_TEMPLATES
 from .dialogs import FormatOptions
-from .widgets import card
+from .widgets import card, centered_scroll
 
 
 def _form():
@@ -47,13 +47,7 @@ class SettingsPage(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        sc = QScrollArea()
-        sc.setWidgetResizable(True)
-        inner = QWidget()
-        lay = QVBoxLayout(inner)
-        lay.setContentsMargins(18, 16, 18, 16)
-        lay.setSpacing(16)
-        lay.setSizeConstraint(QLayout.SetMinimumSize)
+        sc, lay = centered_scroll(820, spacing=16)
 
         c, cl = card("Downloads")
         f = _form()
@@ -112,13 +106,20 @@ class SettingsPage(QWidget):
             self.cb_theme.addItem(label, k)
         self.cb_theme.setMaximumWidth(260)
         f.addRow(_key("Cores"), self.cb_theme)
+        self.ck_anim = QCheckBox("Animações (na velocidade definida no Plasma)")
+        f.addRow(_key("Efeitos"), self.ck_anim)
         cl.addLayout(f)
         cl.addWidget(_hint("“Seguir o sistema” usa o esquema de cores, a cor de destaque e a fonte do KDE Plasma "
                            "(Configurações do Sistema › Cores e temas). Fora do KDE, usa o Breeze Escuro. "
-                           "A mudança vale ao reiniciar o GetScope."))
+                           "A troca das cores vale ao reiniciar o GetScope."))
         lay.addWidget(c)
 
-        c, cl = card("Motor")
+        c, cl = card("Atualizações")
+        self.ck_app = QCheckBox("Procurar versões novas do GetScope no GitHub ao abrir")
+        cl.addWidget(self.ck_app)
+        self.ck_auto = QCheckBox("Baixar e instalar sozinho (o GetScope avisa quando for preciso reiniciar)")
+        cl.addWidget(self.ck_auto)
+        self.ck_app.toggled.connect(self.ck_auto.setEnabled)
         self.ck_engine = QCheckBox("Procurar e instalar atualizações do motor (yt-dlp) ao abrir o GetScope")
         cl.addWidget(self.ck_engine)
         cl.addWidget(_hint(f"O motor atualizado fica em {paths.engine_dir()}."))
@@ -136,7 +137,6 @@ class SettingsPage(QWidget):
         self.status.setAlignment(Qt.AlignRight)
         lay.addWidget(self.status)
         lay.addStretch(1)
-        sc.setWidget(inner)
         root.addWidget(sc, 1)
         self.load()
 
@@ -152,6 +152,10 @@ class SettingsPage(QWidget):
         self.cb_cookies.setCurrentIndex(max(0, self.cb_cookies.findData(s["cookies_browser"])))
         self.ck_engine.setChecked(bool(s["check_engine_on_start"]))
         self.cb_theme.setCurrentIndex(max(0, self.cb_theme.findData(s["theme"])))
+        self.ck_anim.setChecked(bool(s["animations"]))
+        self.ck_app.setChecked(bool(s["check_app_updates"]))
+        self.ck_auto.setChecked(bool(s["auto_install_updates"]))
+        self.ck_auto.setEnabled(self.ck_app.isChecked())
         self.status.setText("")
 
     def _pick(self):
@@ -170,6 +174,9 @@ class SettingsPage(QWidget):
             "cookies_browser": self.cb_cookies.currentData(),
             "check_engine_on_start": self.ck_engine.isChecked(),
             "theme": self.cb_theme.currentData(),
+            "animations": self.ck_anim.isChecked(),
+            "check_app_updates": self.ck_app.isChecked(),
+            "auto_install_updates": self.ck_auto.isChecked(),
         }
         vals.update(self.fmt.choice())
         self.s.update(vals)

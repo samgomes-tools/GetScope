@@ -5,10 +5,10 @@ import sys
 
 from PySide6.QtCore import QThreadPool, QTimer, Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QStackedWidget, QStatusBar,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QMenu, QStackedWidget,
+                               QStatusBar, QVBoxLayout, QWidget)
 
-from scopekit import theme
+from scopekit import anim, theme
 from scopekit.ui import MessageBar, ask, btn, message, set_icon, set_prop
 
 from ..app import APP_NAME, VERSION
@@ -58,7 +58,7 @@ class MainWindow(QMainWindow):
         rl.addWidget(self._header())
         self.banner = self._banner()
         rl.addWidget(self.banner)
-        self.stack = QStackedWidget()
+        self.stack = anim.SlidingStack()
         self.p_down = DownloadsPage(self.m, self.settings)
         self.p_hist = HistoryPage(self.history)
         self.p_diag = DiagPage(self.env, self.settings)
@@ -67,6 +67,10 @@ class MainWindow(QMainWindow):
         for p in self.pages.values():
             self.stack.addWidget(p)
         rl.addWidget(self.stack, 1)
+        for p in self.pages.values():
+            hw = getattr(p, "header_actions", None) or QWidget()
+            self.hstack.addWidget(hw)
+            p._header_widget = hw
         self.setCentralWidget(root)
         sb = QStatusBar()
         sb.setSizeGripEnabled(False)
@@ -80,6 +84,8 @@ class MainWindow(QMainWindow):
         self.p_hist.redownload.connect(self._redownload)
         self.p_diag.changed.connect(self._update_status)
         self.p_diag.engine_updated.connect(self._engine_updated)
+        self.p_diag.app_updated.connect(self._app_updated)
+        self.p_diag.app_available.connect(self._app_available)
         self.p_set.saved.connect(self._settings_saved)
         self.m.log.connect(self.p_diag.log)
         self.m.job_finished.connect(self._job_finished)
@@ -98,6 +104,9 @@ class MainWindow(QMainWindow):
             if self.settings["check_engine_on_start"]:
                 QTimer.singleShot(2500, lambda: self.p_diag.check_engine(silent=True))
             QTimer.singleShot(400, self._first_run_hint)
+            if self.settings["check_app_updates"]:
+                QTimer.singleShot(4000, lambda: self.p_diag.check_app(
+                    silent=True, auto_install=self.settings["auto_install_updates"]))
 
     # ------------------------------------------------------------ montagem
     def _sidebar(self):
@@ -123,9 +132,12 @@ class MainWindow(QMainWindow):
         name.setObjectName("AppName")
         hl.addWidget(name, 1)
         sl.addWidget(head)
-        items = QVBoxLayout()
-        items.setContentsMargins(6, 6, 6, 6)
+        box = QWidget()
+        items = QVBoxLayout(box)
+        items.setContentsMargins(8, 8, 8, 8)
         items.setSpacing(2)
+        self.nav_box = box
+        self.highlight = anim.Highlight(box)
         self.nav = {}
         for key, text, ic in NAV:
             b = btn(text, "nav", lambda _=False, k=key: self.go(k), icon=ic)
@@ -138,7 +150,7 @@ class MainWindow(QMainWindow):
         about = btn("Sobre o GetScope", "nav", self.about, icon="help-about")
         set_icon(about, "help-about", 22)
         items.addWidget(about)
-        sl.addLayout(items, 1)
+        sl.addWidget(box, 1)
         return side
 
     def _header(self):
@@ -153,9 +165,26 @@ class MainWindow(QMainWindow):
         self.page_title = QLabel()
         self.page_title.setObjectName("PageTitle")
         l.addWidget(self.page_title)
-        l.addStretch(1)
-        l.addWidget(btn("Atualizar", "tool", self.refresh_all, "Verificar de novo FFmpeg, runtime JavaScript e pasta",
-                        icon="view-refresh"))
+        l.addSpacing(16)
+        self.hstack = QStackedWidget()
+        l.addWidget(self.hstack, 1)
+        l.addSpacing(4)
+        # menu "hambúrguer", como o KHamburgerMenu dos apps do KDE
+        menu_btn = btn("", "tool", None, "Menu principal")
+        set_icon(menu_btn, "application-menu", 22)
+        menu_btn.setFixedSize(36, 36)
+        menu = QMenu(menu_btn)
+        menu.addAction(theme.icon("view-refresh"), "Verificar FFmpeg, JavaScript e pasta", self.refresh_all)
+        menu.addAction(theme.icon("update-low"), "Procurar atualizações do GetScope",
+                       lambda: (self.go("diag"), self.p_diag.check_app(silent=False)))
+        menu.addAction(theme.icon("document-open-folder"), "Abrir pasta de downloads",
+                       lambda: self.p_down._open_downloads())
+        menu.addSeparator()
+        menu.addAction(theme.icon("configure"), "Configurações", lambda: self.go("settings"))
+        menu.addAction(theme.icon("help-about"), "Sobre o GetScope", self.about)
+        menu_btn.clicked.connect(lambda: menu.exec(menu_btn.mapToGlobal(menu_btn.rect().bottomLeft())))
+        self.menu = menu
+        l.addWidget(menu_btn)
         return h
 
     def _banner(self):
@@ -170,16 +199,18 @@ class MainWindow(QMainWindow):
 
     def show_banner(self, text, button=None, action=None, kind="warn", icon=None):
         self.msg.set_message(text, kind, button, action, icon)
-        self.banner.show()
+        anim.reveal(self.banner, True)
 
     def hide_banner(self):
-        self.banner.hide()
+        anim.reveal(self.banner, False)
 
     def go(self, key):
-        self.stack.setCurrentWidget(self.pages[key])
+        self.stack.set_page(self.pages[key])
+        self.hstack.setCurrentWidget(self.pages[key]._header_widget)
         self.page_title.setText(TITLES[key])
         for k, b in self.nav.items():
             set_prop(b, "active", "true" if k == key else "false")
+        self.highlight.move_to(self.nav[key])
         if key == "history":
             self.p_hist.reload()
         if key == "settings":
@@ -213,6 +244,7 @@ class MainWindow(QMainWindow):
             self.setWindowTitle(APP_NAME)
 
     def _settings_saved(self):
+        anim.set_enabled(self.settings["animations"])
         self._update_status()
         self.p_down.ck_direct.setChecked(self.settings["paste_action"] == "direct")
         self.p_diag.refresh(log=False)
@@ -311,6 +343,16 @@ class MainWindow(QMainWindow):
         self._restart_ready = v
         self._update_status()
         self.show_banner(f"Motor do yt-dlp pronto: {v}. Reinicie o GetScope para usar a nova versão.",
+                         "Reiniciar agora", self.restart, "ok", "system-reboot")
+
+    def _app_available(self, rel):
+        self.show_banner(f"GetScope {rel['version']} está disponível (você usa a {VERSION}).",
+                         "Atualizar agora", lambda: (self.go("diag"), self.p_diag.install_app(rel)), "info",
+                         "update-low")
+
+    def _app_updated(self, v):
+        self._restart_ready = v
+        self.show_banner(f"GetScope {v} instalado. Reinicie para usar a versão nova.",
                          "Reiniciar agora", self.restart, "ok", "system-reboot")
 
     def restart(self):

@@ -42,7 +42,10 @@ def main(argv=None):
     app = QApplication(argv)
     app.setDesktopFileName("getscope")
     from .core.settings import Settings
-    theme.apply(app, Settings().get("theme", "auto"))
+    st = Settings()
+    theme.apply(app, st.get("theme", "auto"))
+    from scopekit import anim
+    anim.set_enabled(st.get("animations", True))
     QCoreApplication.libraryPaths()  # fixa os caminhos de plugins antes de limpar o ambiente
     if getattr(sys, "frozen", False):
         _sanitize_env()

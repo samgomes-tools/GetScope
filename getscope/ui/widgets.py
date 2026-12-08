@@ -75,26 +75,45 @@ def cover(pm, w, h):
     return sc.copy(x, y, w, h)
 
 
-class Thumb(QLabel):
-    """Miniatura carregada em segundo plano, com cache."""
+def rounded(pm, radius):
+    """Recorta o pixmap com cantos arredondados."""
+    if radius <= 0:
+        return pm
+    out = QPixmap(pm.size())
+    out.fill(Qt.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing)
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(0, 0, pm.width(), pm.height()), radius, radius)
+    p.setClipPath(path)
+    p.drawPixmap(0, 0, pm)
+    p.end()
+    return out
 
-    def __init__(self, w, h, parent=None):
+
+class Thumb(QLabel):
+    """Miniatura carregada em segundo plano, com cache e cantos arredondados."""
+
+    def __init__(self, w, h, parent=None, radius=6):
         super().__init__(parent)
         self.w, self.h = w, h
+        self.radius = radius
         self.setFixedSize(w, h)
-        self.setStyleSheet(f"background:{theme.PANEL}; border:1px solid {theme.BORDER}; border-radius:3px;")
         self._url = None
-        self.setPixmap(placeholder_thumb(w, h))
+        self._set(placeholder_thumb(w, h))
+
+    def _set(self, pm):
+        self.setPixmap(rounded(pm, self.radius))
 
     def load(self, url, fallback="▶"):
         self._url = url
         if not url:
-            self.setPixmap(placeholder_thumb(self.w, self.h, fallback))
+            self._set(placeholder_thumb(self.w, self.h, fallback))
             return
         if url in _THUMBS:
             self._apply(url, _THUMBS[url])
             return
-        self.setPixmap(placeholder_thumb(self.w, self.h, "…"))
+        self._set(placeholder_thumb(self.w, self.h, "…"))
         wk = FetchWorker(url)
         wk.sig.done.connect(self._fetched)
         QThreadPool.globalInstance().start(wk)
@@ -110,9 +129,9 @@ class Thumb(QLabel):
 
     def _apply(self, url, pm):
         if pm is None or pm.isNull():
-            self.setPixmap(placeholder_thumb(self.w, self.h))
+            self._set(placeholder_thumb(self.w, self.h))
         else:
-            self.setPixmap(cover(pm, self.w, self.h))
+            self._set(cover(pm, self.w, self.h))
 
 
 class KeyVal(QWidget):
@@ -197,3 +216,27 @@ def hbox(*items, spacing=8, margins=(0, 0, 0, 0)):
         else:
             lay.addLayout(it)
     return lay
+
+
+def centered_scroll(max_width=920, margins=(18, 16, 18, 16), spacing=14):
+    """Área rolável com uma coluna centralizada de largura máxima, como as páginas das
+    Configurações do Sistema do Plasma 6. Devolve (scroll, layout da coluna)."""
+    from PySide6.QtWidgets import QLayout, QScrollArea
+    sc = QScrollArea()
+    sc.setWidgetResizable(True)
+    sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    inner = QWidget()
+    hl = QHBoxLayout(inner)
+    hl.setContentsMargins(*margins)
+    hl.setSpacing(0)
+    col = QWidget()
+    col.setMaximumWidth(max_width)
+    vl = QVBoxLayout(col)
+    vl.setContentsMargins(0, 0, 0, 0)
+    vl.setSpacing(spacing)
+    vl.setSizeConstraint(QLayout.SetMinimumSize)
+    hl.addStretch(1)
+    hl.addWidget(col, 100)
+    hl.addStretch(1)
+    sc.setWidget(inner)
+    return sc, vl

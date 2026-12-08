@@ -4,20 +4,23 @@ import shlex
 import time
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, Signal
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLayout, QPlainTextEdit, QScrollArea,
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPlainTextEdit,
                                QVBoxLayout, QWidget)
 
 from scopekit import theme
 from scopekit.ui import ask, btn, clear_layout, message
 
-from ..core import deps, engine, formats, paths
+from ..app import APP_NAME, VERSION
+from ..core import deps, engine, formats, paths, updater
 from . import tasks
-from .widgets import KeyVal, card, status_dot
+from .widgets import KeyVal, card, centered_scroll, status_dot
 
 
 class DiagPage(QWidget):
     changed = Signal()            # dependências mudaram (atualiza pill/status)
     engine_updated = Signal(str)  # nova versão instalada (pede reinício)
+    app_available = Signal(dict)  # há uma versão nova do GetScope no GitHub
+    app_updated = Signal(str)     # versão nova do GetScope instalada (pede reinício)
 
     def __init__(self, env, settings):
         super().__init__()
@@ -25,28 +28,23 @@ class DiagPage(QWidget):
         self.settings = settings
         self.proc = None
         self.busy = {}
+        self.release = None       # última release consultada no GitHub
+        self.app_state = None     # texto do estado da atualização do app
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        tb = QWidget()
-        tb.setObjectName("Toolbar")
-        tb.setAttribute(Qt.WA_StyledBackground, True)
-        tl = QHBoxLayout(tb)
-        tl.setContentsMargins(8, 4, 12, 4)
-        tl.addWidget(btn("Verificar novamente", "tool", self.refresh, icon="view-refresh"))
+        # ações no cabeçalho da página
+        self.header_actions = QWidget()
+        tl = QHBoxLayout(self.header_actions)
+        tl.setContentsMargins(0, 0, 0, 0)
         tl.addStretch(1)
         self.summary_icon = QLabel()
         tl.addWidget(self.summary_icon)
         self.summary = QLabel()
         tl.addWidget(self.summary)
-        root.addWidget(tb)
-        sc = QScrollArea()
-        sc.setWidgetResizable(True)
-        inner = QWidget()
-        self.lay = QVBoxLayout(inner)
-        self.lay.setContentsMargins(18, 16, 18, 16)
-        self.lay.setSpacing(14)
-        self.lay.setSizeConstraint(QLayout.SetMinimumSize)
+        tl.addSpacing(10)
+        tl.addWidget(btn("Verificar novamente", "tool", self.refresh, icon="view-refresh"))
+        sc, self.lay = centered_scroll(940)
         self.cards = QVBoxLayout()
         self.cards.setSpacing(14)
         self.lay.addLayout(self.cards)
@@ -65,7 +63,6 @@ class DiagPage(QWidget):
         ll.addLayout(row)
         self.lay.addWidget(lc)
         self.lay.addStretch(1)
-        sc.setWidget(inner)
         root.addWidget(sc, 1)
         self.refresh(log=False)
 
@@ -91,6 +88,7 @@ class DiagPage(QWidget):
 
     def _rebuild(self, log=False):
         clear_layout(self.cards)
+        self._app_card()
         self._engine_card()
         self._ffmpeg_card()
         self._js_card()
@@ -138,6 +136,116 @@ class DiagPage(QWidget):
         top.addLayout(bcol)
         lay.addLayout(top)
         self.cards.addWidget(w)
+
+    def _app_card(self):
+        rel = self.release
+        items = [("Versão em uso", VERSION)]
+        if updater.appimage_path():
+            items.append(("AppImage", updater.appimage_path()))
+        if rel:
+            items.append(("Mais recente", f"{rel['version']} (GitHub)" if rel["version"] else "—"))
+        if self.app_state:
+            items.append(("Situação", self.app_state[0], self.app_state[1]))
+        state = "info" if rel and rel["newer"] else "ok"
+        bs = []
+        if rel and rel["newer"]:
+            b = btn(self.busy.get("app") or f"Atualizar para a {rel['version']}", "primary",
+                    lambda: self.install_app(self.release), icon="download")
+            b.setEnabled("app" not in self.busy and bool(rel.get("asset")))
+            bs.append(b)
+        else:
+            b = btn(self.busy.get("app") or "Procurar atualização", "primary", lambda: self.check_app(silent=False),
+                    icon="update-low")
+            b.setEnabled("app" not in self.busy)
+            bs.append(b)
+        bs.append(btn("Página de downloads", None, lambda: self._open_url(rel["page"] if rel else updater.PAGE),
+                      icon="globe"))
+        auto = "As atualizações são baixadas do GitHub, conferidas pelo SHA-256 e instaladas no lugar do AppImage."
+        if not updater.appimage_path():
+            auto = "Rodando fora do AppImage: a atualização automática só funciona no AppImage."
+        self._row(state, APP_NAME, auto, items, bs)
+
+    @staticmethod
+    def _open_url(url):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl(url))
+
+    def check_app(self, silent=False, auto_install=False):
+        """Consulta a release mais recente no GitHub; com auto_install, já baixa e instala."""
+        if "app" in self.busy:
+            return
+        self._set_busy("app", "Procurando…")
+
+        def got(rel):
+            self.release = rel
+            self._set_busy("app", None)
+            if not rel or not rel["newer"]:
+                self.app_state = ("Você está com a versão mais recente.", theme.GREEN)
+                self.log("info", f"{APP_NAME} {VERSION} é a versão mais recente")
+                self._rebuild()
+                if not silent:
+                    message(self, "GetScope atualizado", f"Você já está com a versão mais recente ({VERSION}).",
+                            "ok")
+                return
+            self.app_state = (f"Versão {rel['version']} disponível.", theme.ACCENT)
+            self.log("info", f"{APP_NAME} {rel['version']} disponível no GitHub")
+            self._rebuild()
+            if auto_install and updater.can_self_update() and rel.get("asset"):
+                self.install_app(rel, confirm=False)
+            elif silent:
+                self.app_available.emit(rel)
+            else:
+                self.install_app(rel)
+
+        def fail(err):
+            self._set_busy("app", None)
+            self.app_state = ("Não foi possível consultar o GitHub.", theme.WARN)
+            self.log("warning" if silent else "error", f"Atualização do {APP_NAME}: {err}")
+            self._rebuild()
+            if not silent:
+                message(self, "Não foi possível procurar atualizações", "Verifique a conexão e tente novamente.",
+                        "error", err)
+
+        tasks.run(updater.latest_release, done=got, failed=fail)
+
+    def install_app(self, rel, confirm=True):
+        if not rel or "app" in self.busy:
+            return
+        if not updater.can_self_update():
+            if ask(self, "Atualizar o GetScope", f"A versão {rel['version']} está disponível.",
+                   details="Este GetScope não está rodando como um AppImage que dá para substituir (ou a pasta "
+                           "não permite gravação). Abra a página da release e baixe o arquivo novo.",
+                   yes="Abrir página", yes_icon="globe", kind="info"):
+                self._open_url(rel["page"])
+            return
+        if confirm:
+            notes = rel.get("notes") or ""
+            if len(notes) > 600:
+                notes = notes[:600].rsplit("\n", 1)[0] + "\n…"
+            if not ask(self, "Atualizar o GetScope", f"Instalar o GetScope {rel['version']}?",
+                       details=(notes + "\n\n" if notes else "") + "O arquivo é conferido pelo SHA-256 antes de "
+                       "substituir o AppImage. Os downloads em andamento continuam.",
+                       yes="Atualizar", yes_icon="download", kind="info"):
+                return
+        self.log("info", f"Baixando {APP_NAME} {rel['version']}…")
+        self._set_busy("app", "Baixando…")
+
+        def done(v):
+            self._set_busy("app", None)
+            self.app_state = (f"Versão {v} instalada; reinicie para usar.", theme.GREEN)
+            self.log("info", f"{APP_NAME} {v} instalado em {updater.appimage_path()}")
+            self._rebuild()
+            self.app_updated.emit(v)
+
+        def fail(err):
+            self._set_busy("app", None)
+            self.app_state = ("A atualização falhou; nada foi alterado.", theme.ERROR)
+            self.log("error", f"Atualização do {APP_NAME}: {err}")
+            self._rebuild()
+            message(self, "Não foi possível atualizar", "O GetScope não foi atualizado.", "error", err)
+
+        tasks.run(updater.install, rel, done=done, failed=fail, progress=lambda a, b: self._progress("app", a, b))
 
     def _engine_card(self):
         ei = engine.info()

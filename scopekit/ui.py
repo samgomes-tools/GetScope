@@ -179,6 +179,11 @@ class ScopeDialog(QDialog):
         self.foot.addStretch(1)
         outer.addWidget(foot)
 
+    def showEvent(self, e):
+        super().showEvent(e)
+        from . import anim
+        anim.window_fade_in(self)
+
     def add_button(self, text, kind=None, slot=None, icon=None):
         b = btn(text, kind, slot, icon=icon)
         b.setMinimumWidth(96)
