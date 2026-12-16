@@ -2,7 +2,7 @@
 import os
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel,
                                QLineEdit, QSpinBox, QVBoxLayout, QWidget)
 
 from scopekit import theme
@@ -208,13 +208,17 @@ class SettingsPage(QWidget):
         anim.reveal(self.cookie_msg, True)
 
     def _pick(self):
-        d = QFileDialog.getExistingDirectory(self, "Pasta padrão", self.ed_dir.text() or os.path.expanduser("~"))
+        from .folder_dialog import FolderDialog
+        dlg = FolderDialog(self, self.ed_dir.text())
+        d = dlg.chosen if dlg.exec() else None
         if d:
             self.ed_dir.setText(d)
 
     def _save(self):
         vals = {
-            "download_dir": os.path.expanduser(self.ed_dir.text().strip()) or paths.default_download_dir(),
+            "download_dir": os.path.expanduser(self.ed_dir.text().strip()) or self.s["download_dir"],
+            "folder_chosen": self.s["folder_chosen"] or (os.path.expanduser(self.ed_dir.text().strip())
+                                                         not in ("", self.s["download_dir"])),
             "max_concurrent": self.sp_conc.value(),
             "rate_limit_kb": self.sp_rate.value(),
             "name_template": self.cb_name.currentData(),

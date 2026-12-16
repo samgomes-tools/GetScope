@@ -1,8 +1,7 @@
 """Diálogos: opções de download (vídeo e playlist) e Sobre."""
-import os
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QHeaderView,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QHBoxLayout, QHeaderView,
                                QLabel, QLineEdit, QRadioButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                QWidget, QAbstractItemView)
 
@@ -199,9 +198,10 @@ def _folder_row(dialog, path):
     ed = QLineEdit(path)
 
     def pick():
-        d = QFileDialog.getExistingDirectory(dialog, "Escolher pasta", ed.text() or os.path.expanduser("~"))
-        if d:
-            ed.setText(d)
+        from .folder_dialog import FolderDialog
+        d = FolderDialog(dialog, ed.text())
+        if d.exec():
+            ed.setText(d.chosen)
     row.addWidget(lb)
     row.addWidget(ed, 1)
     row.addWidget(btn("Escolher…", None, pick, icon="document-open-folder"))

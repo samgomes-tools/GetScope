@@ -40,7 +40,7 @@ if thumbs:
         widgets._THUMBS[f"t{i}"] = QPixmap(os.path.join(thumbs, f"thumb{i}.jpg"))
 
 w = MainWindow(startup_checks=False)
-w.settings.update({"download_dir": "/home/samuel/Vídeos/GetScope"})
+w.settings.update({"download_dir": "/home/samuel/Vídeos/GetScope", "folder_chosen": True})
 w._update_status()
 w.resize(1440, 860)
 

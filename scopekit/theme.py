@@ -274,6 +274,18 @@ def icon(name, color=None, mono=False):
     return ic
 
 
+def color_pixmap(name, size):
+    """Ícones coloridos (pastas, discos) de icons/color, com a cor de destaque do esquema nas pastas."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QPixmap
+    path = os.path.join(ICON_DIR, "color", name + ".svg")
+    if not os.path.exists(path):
+        pm = QPixmap(size, size)
+        pm.fill(Qt.transparent)
+        return pm
+    return _render(path, size, P["text"])
+
+
 def pixmap(name, size, color=None):
     """Ícone em pixmap; os de status (dialog-*, data-*) são desenhados nas cores de status."""
     if name in STATUS:
@@ -480,6 +492,10 @@ QTreeWidget#Framed {{ border: 1px solid {border}; border-radius: {radius}px; }}
 QListWidget#Cards {{ background: {v}; border: none; padding: 4px 0; }}
 QListWidget#Cards::item, QListWidget#Cards::item:hover, QListWidget#Cards::item:selected {{
     background: transparent; border: none; padding: 0; margin: 0; }}
+QListWidget#Places {{ border: 1px solid {border}; border-radius: {radius}px; padding: 4px; }}
+QListWidget#Places::item {{ border-radius: {radius}px; padding: 0; margin: 1px 0; }}
+QListWidget#Places::item:hover {{ background: {sel_hover}; }}
+QListWidget#Places::item:selected {{ background: {mix(v, a, 0.22)}; border: 1px solid {a}; }}
 QWidget#Hero {{ background: {w}; border-bottom: 1px solid {sep}; }}
 QLabel#RowTitle {{ font-size: {FONT_SIZE + 0.5:.1f}pt; }}
 QLabel#Chip {{ color: {MUTED}; background: {rgba(t, 0.07)}; border-radius: 4px; padding: 1px 6px; }}

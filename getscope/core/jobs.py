@@ -196,6 +196,14 @@ class DownloadWorker(QRunnable):
         outdir = job.outdir or self.settings["download_dir"]
         if job.subdir:
             outdir = os.path.join(outdir, job.subdir)
+        from . import volumes
+        gone = volumes.missing_volume(outdir)
+        if gone:
+            self.sig.finished.emit(job.id, "error", {
+                "error": f"O disco “{gone['name']}” não está montado.",
+                "error_hint": "Conecte ou monte o disco (o GetScope oferece o botão Montar) e tente de novo, "
+                              "ou escolha outra pasta.", "raw": outdir})
+            return
         try:
             os.makedirs(outdir, exist_ok=True)
         except OSError as e:

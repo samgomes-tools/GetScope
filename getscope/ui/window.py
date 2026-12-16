@@ -101,6 +101,7 @@ class MainWindow(QMainWindow):
                              "Retomar todos", lambda: (self.m.resume_all(), self.hide_banner()), "info",
                              "media-playback-start")
         if startup_checks:
+            QTimer.singleShot(350, self._check_folder)
             if self.settings["check_engine_on_start"]:
                 QTimer.singleShot(2500, lambda: self.p_diag.check_engine(silent=True))
             QTimer.singleShot(400, self._first_run_hint)
@@ -198,6 +199,7 @@ class MainWindow(QMainWindow):
         return w
 
     def show_banner(self, text, button=None, action=None, kind="warn", icon=None):
+        self._folder_banner = False
         self.msg.set_message(text, kind, button, action, icon)
         anim.reveal(self.banner, True)
 
@@ -232,7 +234,8 @@ class MainWindow(QMainWindow):
         ei = engine.info()
         ff = "✓" if self.env.ffmpeg else "✕"
         js = self.env.js[0]["name"].capitalize() + " ✓" if self.env.js else "JavaScript ✕"
-        self.status.setText(f"Pasta: {self.settings['download_dir']}   ·   Motor yt-dlp {ei['version']}"
+        folder = self.settings["download_dir"] if self.settings["folder_chosen"] else "não escolhida"
+        self.status.setText(f"Pasta: {folder}   ·   Motor yt-dlp {ei['version']}"
                             f"{' (atualizado)' if ei['source'] == 'updated' else ''}   ·   FFmpeg {ff}   ·   {js}")
 
     def _update_title(self):
@@ -253,6 +256,54 @@ class MainWindow(QMainWindow):
             self.show_banner("O novo esquema de cores é aplicado ao reiniciar o GetScope.", "Reiniciar agora",
                              self.restart, "info", "system-reboot")
 
+    # ------------------------------------------------------------ pasta dos downloads
+    def choose_folder(self, first_run=False):
+        from .folder_dialog import choose
+        d = choose(self, self.settings, first_run)
+        if d:
+            self.p_set.load()
+            self._update_status()
+            if self.banner.isVisible() and getattr(self, "_folder_banner", False):
+                self.hide_banner()
+        return d
+
+    def ensure_folder(self):
+        """Antes de baixar: pergunta a pasta se ainda não foi escolhida e confere se o disco está montado."""
+        if not self.settings["folder_chosen"]:
+            return bool(self.choose_folder(first_run=True))
+        return not self._folder_missing(warn=True)
+
+    def _folder_missing(self, warn=False):
+        from ..core import volumes
+        v = volumes.missing_volume(self.settings["download_dir"])
+        if v and warn:
+            if v.get("device"):
+                self.show_banner(f"O disco “{v['name']}”, onde ficam os downloads, não está montado.", "Montar",
+                                 lambda: self._mount_folder_disk(v), "warn", "media-mount")
+            else:
+                self.show_banner(f"O disco “{v['name']}”, onde ficam os downloads, não está conectado ou montado.",
+                                 "Escolher outra pasta", self.choose_folder, "warn", "document-open-folder")
+            self._folder_banner = True
+        return bool(v)
+
+    def _mount_folder_disk(self, v):
+        from ..core import volumes
+        mp, err = volumes.mount(v["device"])
+        if err:
+            message(self, "Não foi possível montar o disco", err, "error")
+            return
+        self.hide_banner()
+        self._update_status()
+        if self._folder_missing(warn=True):  # montou em outro lugar (rótulo mudou?)
+            return
+        self.status.setText(f"Disco “{v['name']}” montado em {mp}.")
+
+    def _check_folder(self):
+        if not self.settings["folder_chosen"]:
+            self.choose_folder(first_run=True)
+        else:
+            self._folder_missing(warn=True)
+
     def _first_run_hint(self):
         pr = self.p_diag.problems()
         if pr and not self.banner.isVisible():
@@ -264,6 +315,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ análise
     def analyze(self, url):
         if self._analyzing:
+            return
+        if not self.ensure_folder():
             return
         self.p_down.set_busy(True)
         self.status.setText(f"Analisando {url} …")

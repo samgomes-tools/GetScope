@@ -131,10 +131,23 @@ def test_clean_env():
 
 def test_settings_persist_and_ignore_unknown(home):
     s = Settings()
-    assert s["download_dir"].endswith("GetScope")
+    assert not s["download_dir"].endswith("GetScope")  # não cria/sugere a subpasta por conta própria
+    assert s["folder_chosen"] is False  # primeira vez: o app pergunta onde salvar
     s.update({"max_concurrent": 4, "bogus": 1})
     s2 = Settings()
     assert s2["max_concurrent"] == 4 and "bogus" not in s2.data
+
+
+def test_settings_existing_user_keeps_folder(home):
+    import json
+    cfg = home / "cfg" / "getscope"
+    cfg.mkdir(parents=True)
+    (cfg / "settings.json").write_text(json.dumps({"download_dir": "/srv/videos"}))
+    s = Settings()
+    assert s["download_dir"] == "/srv/videos" and s["folder_chosen"] is True
+    s.update({"max_concurrent": 5})
+    s.reset()
+    assert s["download_dir"] == "/srv/videos" and s["folder_chosen"] is True and s["max_concurrent"] != 5
 
 
 def _make_engine_zip(path, version):

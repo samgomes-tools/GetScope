@@ -6,6 +6,7 @@ from . import paths
 
 DEFAULTS = {
     "download_dir": "",
+    "folder_chosen": False,  # a pasta é perguntada na primeira vez que o app abre
     "max_concurrent": 2,
     "rate_limit_kb": 0,
     "name_template": "title",
@@ -50,6 +51,8 @@ class Settings:
                 stored = json.load(f)
             if isinstance(stored, dict):
                 self.data.update({k: v for k, v in stored.items() if k in DEFAULTS})
+                if stored.get("download_dir") and "folder_chosen" not in stored:
+                    self.data["folder_chosen"] = True  # quem já usava o GetScope mantém a pasta
         except (OSError, ValueError):
             pass
         if not self.data["download_dir"]:
@@ -66,8 +69,9 @@ class Settings:
         self.save()
 
     def reset(self):
+        keep = {k: self.data[k] for k in ("download_dir", "folder_chosen")}  # a pasta escolhida continua
         self.data = dict(DEFAULTS)
-        self.data["download_dir"] = paths.default_download_dir()
+        self.data.update(keep)
         self.save()
 
     def save(self):

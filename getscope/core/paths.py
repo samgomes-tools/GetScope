@@ -31,7 +31,7 @@ def bin_dir():
     return d
 
 
-def default_download_dir():
+def videos_dir():
     videos = None
     try:
         out = subprocess.run(["xdg-user-dir", "VIDEOS"], capture_output=True, text=True, timeout=3)
@@ -48,7 +48,28 @@ def default_download_dir():
                 break
     if not videos:
         videos = os.path.expanduser("~/Vídeos")
-    return os.path.join(videos, "GetScope")
+    return videos
+
+
+def user_dir(kind, names):
+    """Pasta XDG (DOWNLOAD, MUSIC...) ou None se não existir."""
+    try:
+        out = subprocess.run(["xdg-user-dir", kind], capture_output=True, text=True, timeout=3)
+        p = out.stdout.strip()
+        if out.returncode == 0 and p and p != os.path.expanduser("~") and os.path.isdir(p):
+            return p
+    except (OSError, subprocess.SubprocessError):
+        pass
+    for name in names:
+        cand = os.path.expanduser(f"~/{name}")
+        if os.path.isdir(cand):
+            return cand
+    return None
+
+
+def default_download_dir():
+    """Sugestão quando nenhuma pasta foi escolhida ainda: a pasta de vídeos, sem criar subpasta."""
+    return videos_dir()
 
 
 def clean_env(env=None):

@@ -94,3 +94,41 @@ def test_animations_respect_kde_factor(tmp_path, qapp):
     finally:
         anim.set_enabled(True, str(tmp_path / "nada"))
     assert anim.ms(anim.LONG) == 200
+
+
+def test_first_run_asks_folder(home_env, qapp, monkeypatch, tmp_path):
+    """Sem pasta escolhida, analisar um link pergunta onde salvar; cancelar não analisa."""
+    from getscope.ui import folder_dialog
+    from getscope.ui.window import MainWindow
+    w = MainWindow(startup_checks=False)
+    assert w.settings["folder_chosen"] is False
+    asked = []
+    monkeypatch.setattr(folder_dialog, "choose", lambda *a, **k: asked.append(k) or None)
+    w.analyze("https://example.com/v")
+    assert len(asked) == 1
+    assert not w._analyzing
+    target = str(tmp_path / "HD" / "Videos")
+
+    def pick(parent, settings, first_run=False):
+        settings.update({"download_dir": target, "folder_chosen": True})
+        return target
+    monkeypatch.setattr(folder_dialog, "choose", pick)
+    w.choose_folder()
+    assert w.settings["folder_chosen"] and w.p_set.ed_dir.text() == target
+    assert w.ensure_folder() is True
+    w.close()
+
+
+def test_folder_dialog(home_env, qapp, monkeypatch, tmp_path):
+    from getscope.core import volumes
+    from getscope.ui.folder_dialog import FolderDialog
+    monkeypatch.setattr(volumes, "list_volumes", lambda tree=None: [])
+    d = FolderDialog(None, "")
+    assert d.ok.isEnabled() and d.ed.text()
+    d.ed.setText(str(tmp_path / "x"))
+    d.ck_sub.setChecked(True)
+    assert d.path().endswith("/x/GetScope")
+    d._accept()
+    assert d.chosen == str(tmp_path / "x" / "GetScope") and (tmp_path / "x" / "GetScope").is_dir()
+    d.ed.setText("/run/media/ninguem/HD")  # disco que não está montado
+    assert not d.ok.isEnabled()
