@@ -1,7 +1,6 @@
 """Widgets de apoio: logo, miniaturas, linhas chave/valor e cartões."""
 from PySide6.QtCore import QPointF, QRectF, Qt, QThreadPool
-from PySide6.QtGui import (QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF,
-                           QRadialGradient)
+from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPixmap, QPolygonF
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from scopekit import theme
@@ -11,9 +10,28 @@ from ..core.jobs import FetchWorker
 _THUMBS = {}
 
 
+_DARK = "#232629"
+
+
+def _logo_stripes(p, s, x0, y0, w, h, flip=False):
+    """Listras diagonais pretas sobre a faixa branca da claquete."""
+    p.setBrush(QColor(_DARK))
+    step = s * 0.12
+    x = x0 - step
+    while x < x0 + w + step:
+        if flip:
+            pts = [QPointF(x, y0), QPointF(x + step * 0.5, y0), QPointF(x + step * 0.5 - h * 0.6, y0 + h),
+                   QPointF(x - h * 0.6, y0 + h)]
+        else:
+            pts = [QPointF(x + h * 0.6, y0), QPointF(x + step * 0.5 + h * 0.6, y0), QPointF(x + step * 0.5, y0 + h),
+                   QPointF(x, y0 + h)]
+        p.drawPolygon(QPolygonF(pts))
+        x += step
+
+
 def paint_logo(p, size):
-    """Logo do GetScope no estilo dos ícones de apps do Plasma 6: lente de mira azul (o "Scope" do nome)
-    com a seta de download dentro, sobre um quadrado arredondado escuro."""
+    """Logo do GetScope no estilo dos ícones de apps do Plasma 6: claquete de cinema com a seta verde de
+    download, sobre um quadrado arredondado azul."""
     p.setRenderHint(QPainter.Antialiasing)
     s = float(size)
     base = QRectF(s * 0.06, s * 0.05, s * 0.88, s * 0.88)
@@ -26,41 +44,46 @@ def paint_logo(p, size):
     path = QPainterPath()
     path.addRoundedRect(base, radius, radius)
     g = QLinearGradient(0, base.top(), 0, base.bottom())
-    g.setColorAt(0, QColor("#3b4045"))
-    g.setColorAt(1, QColor("#232629"))
+    g.setColorAt(0, QColor("#3daee9"))
+    g.setColorAt(1, QColor("#1d82d6"))
     p.fillPath(path, g)
     hl = QLinearGradient(0, base.top(), 0, base.center().y())
     hl.setColorAt(0, QColor(255, 255, 255, 38))
     hl.setColorAt(1, QColor(255, 255, 255, 0))
     p.fillPath(path, hl)
-    # lente
-    c = QPointF(s * 0.5, s * 0.47)
-    r = s * 0.27
-    glow = QRadialGradient(c, r)
-    glow.setColorAt(0, QColor(61, 174, 233, 90))
-    glow.setColorAt(1, QColor(61, 174, 233, 0))
+    # corpo da claquete
+    body = QRectF(s * 0.2, s * 0.4, s * 0.6, s * 0.38)
     p.setPen(Qt.NoPen)
-    p.setBrush(glow)
-    p.drawEllipse(c, r, r)
-    pen = QPen(QColor("#3daee9"), s * 0.05)
-    p.setPen(pen)
-    p.setBrush(Qt.NoBrush)
-    p.drawEllipse(c, r, r)
-    pen.setWidthF(s * 0.035)
-    pen.setCapStyle(Qt.RoundCap)
-    p.setPen(pen)
-    for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-        p.drawLine(QPointF(c.x() + dx * r * 1.12, c.y() + dy * r * 1.12),
-                   QPointF(c.x() + dx * r * 1.38, c.y() + dy * r * 1.38))
+    p.setBrush(QColor(_DARK))
+    p.drawRoundedRect(body, s * 0.05, s * 0.05)
+    # faixa listrada no topo do corpo
+    band = QRectF(body.left(), body.top(), body.width(), s * 0.09)
+    bp = QPainterPath()
+    bp.addRoundedRect(band, s * 0.03, s * 0.03)
+    p.save()
+    p.setClipPath(bp)
+    p.fillRect(band, QColor("#fcfcfc"))
+    _logo_stripes(p, s, band.left(), band.top(), band.width(), band.height())
+    p.restore()
+    # tampa inclinada
+    p.save()
+    p.translate(body.left(), body.top() - s * 0.015)
+    p.rotate(-14)
+    lid = QRectF(0, -s * 0.09, body.width(), s * 0.09)
+    lp = QPainterPath()
+    lp.addRoundedRect(lid, s * 0.03, s * 0.03)
+    p.fillPath(lp, QColor("#fcfcfc"))
+    p.setClipPath(lp)
+    _logo_stripes(p, s, 0, -s * 0.09, body.width(), s * 0.09, flip=True)
+    p.restore()
     # seta de download
-    w, h = r * 0.95, r * 1.25
-    top = c.y() - r * 0.6
-    sw, head = w * 0.34, h * 0.52
+    cx, top, w, h = s * 0.5, s * 0.5, s * 0.22, s * 0.24
+    sw, head = w * 0.36, h * 0.52
     p.setPen(Qt.NoPen)
-    p.setBrush(QColor("#fcfcfc"))
-    p.drawRoundedRect(QRectF(c.x() - sw / 2, top, sw, h - head + s * 0.01), s * 0.012, s * 0.012)
-    p.drawPolygon(QPolygonF([QPointF(c.x() - w / 2, top + h - head), QPointF(c.x() + w / 2, top + h - head),
-                             QPointF(c.x(), top + h)]))
+    p.setBrush(QColor("#2ecc71"))
+    p.drawRoundedRect(QRectF(cx - sw / 2, top, sw, h - head + s * 0.01), s * 0.012, s * 0.012)
+    p.drawPolygon(QPolygonF([QPointF(cx - w / 2, top + h - head), QPointF(cx + w / 2, top + h - head),
+                             QPointF(cx, top + h)]))
 
 
 def logo_pixmap(size):
